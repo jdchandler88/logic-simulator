@@ -53,9 +53,10 @@ def coverageFloors = [
         diag      : [classes: 'com/darchan/diag/**',       line: 0.97, branch: 0.95],
         cosim     : [classes: 'com/darchan/cosim/**',      line: 0.98, branch: 0.98],
         project   : [classes: 'project/**',                line: 0.60, branch: 0.60],
-        // the netlist format: model, reader/writer and validator; pure data
+        // the netlist model, reader/writer and validator (pure data), and the elaborator on the physical layer
         netlist   : [classes: 'com/darchan/netlist/**', exclude: 'com/darchan/netlist/elaborate/**',
                      line: 0.97, branch: 0.95],
+        netlistElaborate: [classes: 'com/darchan/netlist/elaborate/**', line: 0.97, branch: 0.95],
 ]
 
 // Tests tagged "slow" (e.g. the 8080EXM instruction exerciser, ~24 billion emulated cycles) are left out of

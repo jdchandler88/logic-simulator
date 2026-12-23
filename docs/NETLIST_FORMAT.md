@@ -403,7 +403,35 @@ info NL040 m/lonely: net "lonely" is not connected to anything.
 
 ## 9. Hierarchical names (probes, state, waveforms)
 
-*(to be specified with the elaborator)*
+A simulator flattens the hierarchy. Every port and net of every module *instance* then has a **path** relative to
+the top module: the instance names from the top down, then the port or net name, joined by dots. In
+
+```text
+adder8                     (top)
+  fa3: full_adder
+    ha2: half_adder
+```
+
+the net `sum` inside `ha2` has path `fa3.ha2.sum`, and the top's own port `sum` has path `sum`. A connection through
+a module port is pure wiring: `fa3.ha2.a` and `fa3.s1` are the same signal under two names.
+
+The **root** is a name in front of every path; by default it is the top module's name. Implementations SHOULD use
+`root.path` (`adder8.fa3.ha2.sum`) as the external name of the signal wherever one is needed. In the Java
+implementation:
+
+- **probes**: every port and net is a probe named `root.path` (`NetlistCircuit.probes()`), 1 to 64 bits, bit 0 =
+  least significant;
+- **state**: every `DFF` instance is one storage element named `root.path.to.dff` (`top.u_reg.ff`), whatever its
+  width; `ClockedTarget` snapshots show it as `state.top.u_reg.ff`, restore it by that name, and lockstep
+  comparison, narrowing and checkpoints use the same names. Two netlists (or a netlist and a Java component built
+  with the same names) therefore produce comparable snapshots;
+- **inputs** of the top module are registered as `in.<port>` in snapshots;
+- **waveforms**: a VCD file has one scope per path segment: `adder8.fa3.ha2.sum` is the variable `sum` in scope
+  `adder8 > fa3 > ha2` (inside the file's outermost scope, `top`), so waveform viewers show the design hierarchy.
+
+Paths never collide: within a module, ports, nets and instances share one namespace, so a name is either a signal or
+a scope. The root MUST NOT be `state`, `tb`, `in`, `CYCLES` or `INSTRUCTIONS` (names that snapshots reserve), `X` or
+`Z`.
 
 ## 10. Canonical layout
 
