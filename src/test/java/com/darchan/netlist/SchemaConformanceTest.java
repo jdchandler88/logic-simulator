@@ -3,6 +3,7 @@ package com.darchan.netlist;
 import com.darchan.netlist.json.JsonParser;
 import com.darchan.netlist.json.JsonValue;
 import com.darchan.netlist.json.JsonWriter;
+import com.darchan.netlist.validate.NetlistValidator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -59,6 +60,16 @@ class SchemaConformanceTest {
             examples++;
         }
         assertTrue(examples >= 3, "examples found: " + examples);
+    }
+
+    @Test
+    void theValidationExampleInTheSpecShowsWhatTheValidatorSays() throws IOException {
+        String spec = Files.readString(SPEC);
+        Matcher m = Pattern.compile("Example: for\\n\\n```text\\n(.*?)```.*?prints\\n\\n```text\\n(.*?)```",
+                Pattern.DOTALL).matcher(spec);
+        assertTrue(m.find(), "validation example not found in the spec");
+        Netlist n = NetlistReader.read(HEAD + m.group(1) + "]}");
+        assertEquals(m.group(2), NetlistValidator.validate(n) + "\n");
     }
 
     private static final String HEAD = "{\"format\": \"darchan-netlist\", \"version\": 1, \"modules\": [";

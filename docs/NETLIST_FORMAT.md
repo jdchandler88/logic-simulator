@@ -328,7 +328,78 @@ an `inout` port can be driven by the test bench (as one more tri-state driver) a
 
 ## 8. Validation
 
-*(to be specified with the validator)*
+A reader MUST reject a document that is not valid JSON, does not match the schema, or contains a reversed slice
+(`a[1:3]`); those are the only reasons to reject it. Everything else is checked by **validation**, which reports
+*diagnostics* instead of failing at the first problem, so a learner sees every mistake at once.
+
+Every diagnostic has:
+
+- a **severity**: `error` (the circuit cannot be simulated as written), `warning` (it can, but probably does not do
+  what was meant) or `info` (a note, e.g. something unused);
+- a stable **code** `NLnnn` (below). Codes are never reused for a different meaning; tools and lessons MAY match
+  on them;
+- a **location**: `module/element.pin[msb:lsb]`, each part present only when it applies: `adder8` (a module),
+  `adder8/fa3` (an instance, port or net), `adder8/fa3.cin` (a pin of an instance), `adder8/carry[6:4]` (bits of
+  a net). Document-level findings are located at `(document)`; reader errors at a JSON path such as
+  `$.modules[0].ports[1].width`;
+- a plain-English **message** saying what is wrong and, where possible, how to fix it ("Did you mean ...?").
+
+A design is *valid* when validation reports no errors. The validator checks the module chosen as top and every module
+it contains; with no top, every module in the document. Bits are checked one by one, and findings about adjacent
+bits of the same net are reported together as a range.
+
+| code | severity | meaning |
+|---|---|---|
+| NL001 | error | not valid JSON (reader) |
+| NL002 | error | the document does not have the structure of a netlist: a missing or unknown member, a wrong type, a bad name, a width out of range, an unreadable connection (reader) |
+| NL003 | error | not a netlist document, or a version this reader does not support (reader) |
+| NL010 | error | two modules with the same name |
+| NL011 | error | two ports, nets or instances of a module with the same name (they share one namespace) |
+| NL012 | error | a reserved name: `X` or `Z` as a port, net or instance, or a module named like a primitive |
+| NL013 | error | an instance of an unknown part type (neither a primitive nor a module of the document) |
+| NL014 | error | the chosen top module does not exist |
+| NL015 | error | a module contains itself, directly or through other modules (it would be infinitely large) |
+| NL016 | error | a connection to a pin the part does not have |
+| NL017 | error | a connection names something that is not a port or net of the module |
+| NL018 | error | a bit index or slice outside the width of a port or net |
+| NL019 | error | the connected signal is not as wide as the pin |
+| NL020 | error | a parameter that is unknown, duplicated, of the wrong type or out of range; or any parameter on a module instance |
+| NL021 | error | a net bit with more than one driver where at most one is allowed (only tri-state drivers may share a net) |
+| NL022 | error | an `in` port driven from inside its module |
+| NL023 | error | an output or `inout` pin connected to a constant |
+| NL030 | warning | an input pin is not connected (it reads as Z, which logic treats as X); the optional DFF `en` is exempt |
+| NL031 | warning | a net bit is read but nothing drives it |
+| NL032 | warning | an output port bit is never driven (it reads as Z) |
+| NL033 | warning | a net bit is driven both by tri-state drivers (or the outside, for an `inout` port) and by an ordinary output |
+| NL034 | warning | a combinational loop: a path from a net back to itself through gates only (the message shows one path, e.g. `q → nor2 → qn → nor1 → q`). Legal, as latches are built this way, but often a mistake |
+| NL040 | info | a net or input port that is not used (driven but never read, or not connected at all) |
+| NL041 | info | a flip-flop clock comes from logic rather than straight from a top-level input (see section 7) |
+
+Drivers of a net bit are the outputs connected to it (a primitive's `out`/`q`, a submodule's `out` or `inout` port),
+the module's own `in` port (driven from outside) and its `inout` port (driven from outside, as a shared driver).
+A driver is *shared* (may coexist with other shared drivers) if it is a `TRISTATE` output, an `inout` pin, or a
+submodule output that is driven only by tri-state buffers inside the submodule. Loop and clock analysis look through
+submodules using a summary of each module (which output bits depend combinationally on which input bits, which
+outputs are tri-state, which inputs reach a flip-flop clock), so each module is analysed once however often it is
+used.
+
+Example: for
+
+```text
+{"name": "m", "ports": [{"name": "a", "dir": "in"}, {"name": "b", "dir": "in"}, {"name": "y", "dir": "out", "width": 2}],
+ "nets": [{"name": "lonely"}],
+ "instances": [{"name": "g", "type": "AND", "pins": {"in0": "a", "in1": "b", "in2": "a", "out": "y[0]"}},
+               {"name": "h", "type": "OR", "pins": {"in0": "a", "out": "y[1]"}}]}
+```
+
+`App netlist validate FILE` prints
+
+```text
+error NL016 m/g.in2: AND gate "g" has no pin "in2"; its pins are in0, in1, out. For more inputs, set the parameter "inputs" (e.g. "params": {"inputs": 3}).
+warning NL030 m/h.in1: input "in1" of OR gate "h" is not connected, so it reads as X (unknown). Connect it to a net, or to 0 or 1 if it should be constant.
+info NL040 m/lonely: net "lonely" is not connected to anything.
+1 error, 1 warning, 1 note
+```
 
 ## 9. Hierarchical names (probes, state, waveforms)
 
