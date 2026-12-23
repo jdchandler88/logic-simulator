@@ -115,10 +115,14 @@ public final class NetlistCircuit {
     public IBus bus(String path) {
         Bus b = buses.get(path);
         if (b == null) {
-            String hint = Names.closest(path, buses.keySet()).map(s -> " Did you mean " + s + "?").orElse("");
-            throw new IllegalArgumentException("no port or net " + path + " in " + top.name() + "." + hint);
+            throw unknownPath(path);
         }
         return b;
+    }
+
+    private IllegalArgumentException unknownPath(String path) {
+        String hint = Names.closest(path, buses.keySet()).map(s -> " Did you mean " + s + "?").orElse("");
+        return new IllegalArgumentException("no port or net " + path + " in " + top.name() + "." + hint);
     }
 
     // ---- driving ---------------------------------------------------------------------------------------------
@@ -291,7 +295,7 @@ public final class NetlistCircuit {
                 }
             }
             if (!found) {
-                bus(path); // throws with a hint
+                throw unknownPath(path);
             }
         }
         return set;

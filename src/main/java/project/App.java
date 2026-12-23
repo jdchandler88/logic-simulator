@@ -50,6 +50,10 @@ import java.util.Map;
  *   <li>{@code vcd-demo FILE [--cycles N] [--timing settle|delta|sim-time]}: simulates a gate-level 4-bit counter
  *       and writes its clock, count and next-state logic to a VCD file for GTKWave or Surfer, then prints the
  *       simulator statistics.</li>
+ *   <li>{@code netlist validate FILE [--top NAME] [--lib FILE]...} and {@code netlist vcd FILE [--top NAME] --cycles N
+ *       --out FILE [--inputs NAME=VALUE,...] [--clock NAME] [--timing ...] [--lib FILE]...}: checks a netlist
+ *       document (see {@code docs/NETLIST_FORMAT.md}), or simulates its top module and writes a VCD file
+ *       ({@link NetlistCommand}). {@code validate} fails (exit {@value #FAILED}) when the netlist has errors.</li>
  * </ul>
  *
  * <p>Exit codes: {@value #OK} success; {@value #FAILED} failure; {@value #USAGE} bad arguments. For {@code run-com}
@@ -99,8 +103,9 @@ public class App {
                 case "run-com" -> runCom(args, out, err);
                 case "debug" -> debug(args, out, err);
                 case "vcd-demo" -> vcdDemo(args, out, err);
+                case "netlist" -> NetlistCommand.run(args, out);
                 default -> {
-                    err.println("unknown command " + args[0] + " (expected run-com, debug or vcd-demo)");
+                    err.println("unknown command " + args[0] + " (expected run-com, debug, vcd-demo or netlist)");
                     yield USAGE;
                 }
             };
@@ -121,21 +126,21 @@ public class App {
     }
 
     /** a bad command line; reported with exit code {@link #USAGE} */
-    private static final class UsageException extends RuntimeException {
+    static final class UsageException extends RuntimeException {
         UsageException(String message) {
             super(message);
         }
     }
 
     /** the value after option {@code args[i]} */
-    private static String value(String[] args, int i, String usage) {
+    static String value(String[] args, int i, String usage) {
         if (i + 1 >= args.length) {
             throw new UsageException("option " + args[i] + " needs a value\n" + usage);
         }
         return args[i + 1];
     }
 
-    private static long number(String text, String option, String usage) {
+    static long number(String text, String option, String usage) {
         try {
             long n = Long.parseLong(text.replace("_", ""));
             if (n < 0) {
