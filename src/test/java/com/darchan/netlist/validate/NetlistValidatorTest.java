@@ -435,6 +435,24 @@ class NetlistValidatorTest {
     }
 
     @Test
+    void longChainsDoNotOverflowTheStack() {
+        int n = 20_000;
+        StringBuilder nets = new StringBuilder();
+        StringBuilder inst = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            nets.append(i > 0 ? ", " : "").append("{\"name\": \"w").append(i).append("\"}");
+            inst.append(i > 0 ? ", " : "").append("{\"name\": \"b").append(i).append("\", \"type\": \"BUF\", \"pins\": {\"in\": \"")
+                    .append(i == 0 ? "w" + (n - 1) : "w" + (i - 1)).append("\", \"out\": \"w").append(i).append("\"}}");
+        }
+        List<Diagnostic> ds = diagnostics(doc(module("", nets.toString(), inst.toString())));
+        Diagnostic d = only(ds, DiagnosticCode.NL034); // one ring of 20,000 buffers
+        check(d, Severity.WARNING, "m/w0", "loop: w0 \u2192 b1 \u2192 w1 \u2192 b2 \u2192 w2 \u2192 b3 \u2192 w3"
+                + " \u2192 b4 \u2192 w4 \u2192 b5 \u2192 w5 \u2192 b6 \u2192 \u2026 (20000 parts in all) \u2192 w19999"
+                + " \u2192 b0 \u2192 w0 (nets");
+        assertTrue(d.message().length() < 600, d::toString);
+    }
+
+    @Test
     void flipFlopsAndTristateEnablesBreakOrMakeLoops() {
         // a toggle flip-flop: the loop passes a DFF, so it is not combinational
         List<Diagnostic> t = diagnostics(doc(module("{\"name\": \"clk\", \"dir\": \"in\"}, {\"name\": \"q\", \"dir\": \"out\"}",

@@ -532,31 +532,48 @@ final class ModuleChecker {
 
     // ---- combinational loops --------------------------------------------------------------------------------
 
+    /** loop paths longer than this many nets and parts are shortened in messages */
+    private static final int MAX_LOOP_SHOWN = 12;
+
     private void findLoops() {
         List<List<Signal.NetBit>> sccs = new Tarjan().run();
+        Map<String, Integer> offsets = new HashMap<>(); // bit order of nets, for picking where a loop starts
+        int offset = 0;
+        for (Map.Entry<String, Integer> e : widths.entrySet()) {
+            offsets.put(e.getKey(), offset);
+            offset += e.getValue();
+        }
         Set<String> reportedPaths = new HashSet<>();
         Map<String, Integer> similar = new LinkedHashMap<>();
         Map<String, Diagnostic> first = new LinkedHashMap<>();
         for (List<Signal.NetBit> scc : sccs) {
             Set<Signal.NetBit> members = new HashSet<>(scc);
-            Signal.NetBit start = scc.stream().min((a, b) -> order(a) - order(b)).orElseThrow();
+            Signal.NetBit start = scc.stream().min((a, b) -> offsets.get(a.net()) + a.index() - offsets.get(b.net())
+                    - b.index()).orElseThrow();
             List<Object> cycle = cycle(start, members);
             if (cycle == null) {
                 continue;
             }
             StringBuilder path = new StringBuilder();
             StringBuilder via = new StringBuilder();
+            int parts = cycle.size() / 2;
             for (int k = 0; k < cycle.size(); k++) {
+                Object o = cycle.get(k);
+                if (!(o instanceof Signal.NetBit)) {
+                    via.append(o).append(' ');
+                }
+                // a long loop is shown by its beginning and its end
+                if (k >= MAX_LOOP_SHOWN && k < cycle.size() - 3) {
+                    if (k == MAX_LOOP_SHOWN) {
+                        path.append(" \u2192 \u2026 (").append(parts).append(" parts in all)");
+                    }
+                    continue;
+                }
                 if (k > 0) {
                     path.append(" \u2192 ");
                 }
-                Object o = cycle.get(k);
-                if (o instanceof Signal.NetBit nb) {
-                    path.append(widths.get(nb.net()) == 1 ? nb.net() : nb.toString());
-                } else {
-                    path.append(o);
-                    via.append(o).append(' ');
-                }
+                path.append(o instanceof Signal.NetBit nb ? (widths.get(nb.net()) == 1 ? nb.net() : nb.toString())
+                        : o);
             }
             String key = via.toString();
             if (!reportedPaths.add(key)) {
@@ -578,17 +595,6 @@ final class ModuleChecker {
             out.add(more == null ? d : Diagnostic.of(d.code(), d.location(), d.message()
                     + " The same loop exists on " + more + " other bit" + (more == 1 ? "" : "s") + "."));
         }
-    }
-
-    private int order(Signal.NetBit nb) {
-        int pos = 0;
-        for (Map.Entry<String, Integer> e : widths.entrySet()) {
-            if (e.getKey().equals(nb.net())) {
-                return pos + nb.index();
-            }
-            pos += e.getValue();
-        }
-        return pos;
     }
 
     /** a shortest loop from {@code start} back to itself inside the component, alternating bits and part names */
@@ -649,33 +655,56 @@ final class ModuleChecker {
             return result;
         }
 
-        private void visit(Signal.NetBit n) {
+        /** iterative, so a long chain of gates cannot overflow the call stack */
+        private void visit(Signal.NetBit root) {
+            Deque<Signal.NetBit> work = new ArrayDeque<>(); // the depth-first path
+            Deque<Integer> next = new ArrayDeque<>(); // per path entry: the next outgoing edge to look at
+            enter(root);
+            work.push(root);
+            next.push(0);
+            while (!work.isEmpty()) {
+                Signal.NetBit n = work.peek();
+                List<Edge> out = edges.getOrDefault(n, List.of());
+                int k = next.pop();
+                if (k < out.size()) {
+                    next.push(k + 1);
+                    Signal.NetBit to = out.get(k).to();
+                    if (!index.containsKey(to)) {
+                        enter(to);
+                        work.push(to);
+                        next.push(0);
+                    } else if (onStack.contains(to)) {
+                        low.put(n, Math.min(low.get(n), index.get(to)));
+                    }
+                    continue;
+                }
+                work.pop();
+                if (!work.isEmpty()) {
+                    Signal.NetBit parent = work.peek();
+                    low.put(parent, Math.min(low.get(parent), low.get(n)));
+                }
+                if (low.get(n).equals(index.get(n))) {
+                    List<Signal.NetBit> scc = new ArrayList<>();
+                    Signal.NetBit m;
+                    do {
+                        m = stack.pop();
+                        onStack.remove(m);
+                        scc.add(m);
+                    } while (!m.equals(n));
+                    boolean selfLoop = out.stream().anyMatch(e -> e.to().equals(n));
+                    if (scc.size() > 1 || selfLoop) {
+                        result.add(scc);
+                    }
+                }
+            }
+        }
+
+        private void enter(Signal.NetBit n) {
             index.put(n, counter);
             low.put(n, counter);
             counter++;
             stack.push(n);
             onStack.add(n);
-            for (Edge e : edges.getOrDefault(n, List.of())) {
-                if (!index.containsKey(e.to())) {
-                    visit(e.to());
-                    low.put(n, Math.min(low.get(n), low.get(e.to())));
-                } else if (onStack.contains(e.to())) {
-                    low.put(n, Math.min(low.get(n), index.get(e.to())));
-                }
-            }
-            if (low.get(n).equals(index.get(n))) {
-                List<Signal.NetBit> scc = new ArrayList<>();
-                Signal.NetBit m;
-                do {
-                    m = stack.pop();
-                    onStack.remove(m);
-                    scc.add(m);
-                } while (!m.equals(n));
-                boolean selfLoop = edges.getOrDefault(n, List.of()).stream().anyMatch(e -> e.to().equals(n));
-                if (scc.size() > 1 || selfLoop) {
-                    result.add(scc);
-                }
-            }
         }
     }
 
