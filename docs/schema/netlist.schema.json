@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jdchandler88/logic-simulator/docs/schema/netlist.schema.json",
+  "title": "darchan netlist, format version 1",
+  "description": "Structure of a netlist document (docs/NETLIST_FORMAT.md). A document that passes this schema is well formed; whether it is a correct circuit (known types, matching widths, one driver per net ...) is decided by validation, which this schema cannot express.",
+  "type": "object",
+  "required": ["format", "version", "modules"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": "darchan-netlist"},
+    "version": {"const": 1},
+    "top": {"$ref": "#/$defs/identifier"},
+    "meta": {"$ref": "#/$defs/meta"},
+    "modules": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/module"}
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "description": "Letters, digits and _, not starting with a digit.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "width": {
+      "description": "Number of bits.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    },
+    "meta": {
+      "description": "Free-form data for tools (layout, labels, notes). Simulators ignore it; readers and writers must keep it unchanged.",
+      "type": "object"
+    },
+    "signal": {
+      "description": "What a pin connects to: name, name[bit], name[msb:lsb], a constant (0, 1, 0b0101) or a concatenation {part, part, ...}, most significant part first. Slices must have msb >= lsb (not expressible here).",
+      "type": "string",
+      "pattern": "^ *(([A-Za-z_][A-Za-z0-9_]*( *\\[ *[0-9]{1,7}( *: *[0-9]{1,7})? *\\])?|0b[01][01_]*|[01])|\\{ *([A-Za-z_][A-Za-z0-9_]*( *\\[ *[0-9]{1,7}( *: *[0-9]{1,7})? *\\])?|0b[01][01_]*|[01])( *, *([A-Za-z_][A-Za-z0-9_]*( *\\[ *[0-9]{1,7}( *: *[0-9]{1,7})? *\\])?|0b[01][01_]*|[01]))* *\\}) *$"
+    },
+    "module": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/identifier"},
+        "meta": {"$ref": "#/$defs/meta"},
+        "ports": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/port"}
+        },
+        "nets": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/net"}
+        },
+        "instances": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/instance"}
+        }
+      }
+    },
+    "port": {
+      "type": "object",
+      "required": ["name", "dir"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/identifier"},
+        "dir": {"enum": ["in", "out", "inout"]},
+        "width": {"$ref": "#/$defs/width"},
+        "meta": {"$ref": "#/$defs/meta"}
+      }
+    },
+    "net": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/identifier"},
+        "width": {"$ref": "#/$defs/width"},
+        "meta": {"$ref": "#/$defs/meta"}
+      }
+    },
+    "instance": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/identifier"},
+        "type": {
+          "description": "A primitive (NOT, BUF, AND, OR, NAND, NOR, XOR, XNOR, TRISTATE, DFF, CONST) or the name of a module.",
+          "$ref": "#/$defs/identifier"
+        },
+        "params": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/identifier"},
+          "additionalProperties": {"type": ["number", "string"]}
+        },
+        "pins": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/identifier"},
+          "additionalProperties": {"$ref": "#/$defs/signal"}
+        },
+        "meta": {"$ref": "#/$defs/meta"}
+      }
+    }
+  }
+}
