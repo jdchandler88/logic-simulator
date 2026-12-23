@@ -9,7 +9,8 @@ write enable), `TriStateBuffer`, `BusSelector8By8Bit`, `HalfAdder`/`FullAdder`/
 `RippleCarryAdder`, `Counter`, and Intel 8080 blocks: `RegisterFile`, `Alu` and `AluDatapath` (register file +
 ALU + multiplexers + flags register executing MOV/MVI/ALU instructions one per clock). Every component
 documents its input/output bus layout in its javadoc and rejects a wrongly-sized input
-bus at construction (`UnexpectedBusWidthException`).
+bus at construction (`UnexpectedBusWidthException`). Circuits can also be written as data, in a JSON netlist
+format, and simulated by name: see [Netlists](#netlists).
 
 ## Simulation semantics
 
@@ -509,17 +510,88 @@ dbg> diff s.json
 dbg> quit
 ```
 
+## Netlists
+
+A netlist is a circuit as data: a JSON document with a library of **modules** (ports, internal nets, instances of
+primitives or other modules, and the connections between them). The format is language-neutral and fully specified
+in [`docs/NETLIST_FORMAT.md`](docs/NETLIST_FORMAT.md) (normative, with examples) and
+[`docs/schema/netlist.schema.json`](docs/schema/netlist.schema.json) (JSON Schema 2020-12), so a browser editor or a
+lesson checker in another language can read and write it without this code.
+
+```json
+{"name": "half_adder",
+ "ports": [{"name": "a", "dir": "in"}, {"name": "b", "dir": "in"},
+           {"name": "sum", "dir": "out"}, {"name": "carry", "dir": "out"}],
+ "instances": [{"name": "x1", "type": "XOR", "pins": {"in0": "a", "in1": "b", "out": "sum"}},
+               {"name": "a1", "type": "AND", "pins": {"in0": "a", "in1": "b", "out": "carry"}}]}
+```
+
+- **Primitives:** `NOT`, `BUF`, `AND`, `OR`, `NAND`, `NOR`, `XOR`, `XNOR` (`inputs` 2..64, any `width`, bitwise),
+  `TRISTATE` (`in`, `en` -> `out`), `DFF` (`d`, `clk`, optional `en` -> `q`, `init`), `CONST` (`value`).
+- **Connections** map a pin to a signal: a net `a`, a bit `a[3]`, a slice `a[7:4]` (MSB first), a literal `0`, `1`,
+  `0b0101`, or a concatenation `{a[3:0], b, 0}` (MSB first, as in Verilog). Bit 0 is the least significant bit.
+- **Clocks** are not a primitive: a clock is a 1-bit top-level input wired straight to `DFF` clock pins. It starts
+  low; other inputs start undriven (Z).
+- `meta` objects (on the document, modules, ports, nets, instances) are free-form and kept on a round trip, e.g. for
+  editor positions. The writer is deterministic: reading and writing a canonical file gives the same bytes.
+
+**Code.** `com.darchan.netlist` is the model, reader and writer (pure data, no simulator underneath);
+`com.darchan.netlist.validate` checks a design and explains every problem with a stable code (`NL013`), a location
+(`adder8/fa3.cin`, `alu/carry[6:4]`) and a message a beginner can act on (the codes are listed in the spec, section
+8); `com.darchan.netlist.elaborate` builds the circuit on the gate-level simulator:
+
+```java
+NetlistCircuit c = Elaborator.elaborate(NetlistReader.read(Path.of("adder.json")), "adder8");
+c.set("a", 200); c.set("b", 100); c.set("cin", 0);
+c.settle();
+c.read("sum");            // ProbeValue: 2C (300 & 0xFF), with Z/X masks
+c.read("fa3.ha2.sum");    // any net, by its path below the top
+// c.tick() runs one clock cycle of a clocked design (settle, rising edge, falling edge)
+ClockedTarget t = c.target("adder8");   // Debugger, Lockstep, snapshots, traces
+```
+
+**Names.** Every port and net of every instance has a path below the top module (`fa3.ha2.sum`); with the root (the
+top module's name by default) in front it is the probe name (`adder8.fa3.ha2.sum`) in `c.probes()`, in snapshots and
+in VCD files, where each segment is a scope. Every `DFF` is one storage element named after its instance path
+(`counter4.r`), so `ClockedTarget` snapshots show it as `state.counter4.r` and restore it by name, and lockstep
+narrowing works on netlists as on Java-built circuits. Top-level inputs appear as `in.<port>`.
+
+**Library** (`src/main/resources/netlist/lib`): `arith.json` (half adder, full adder, 8-bit ripple-carry adder),
+`storage.json` (8-bit register with write enable built from gates and a DFF, 4-bit counter) and `alu8080.json` (the
+complete gate-level 8080 ALU). `LibraryEquivalenceTest` runs each next to the Java component it re-expresses
+(`HalfAdder`, `FullAdder`, `RippleCarryAdder`, `Register`, `Counter`, `Alu`) and requires identical outputs including
+Z and X: exhaustively (the adders with every 0/1/Z/X combination, the 8-bit adder and the ALU for all 2^17 and 2^20
+0/1 inputs), plus random four-valued vectors, and in lockstep over thousands of clocks with Z/X stimulus and
+snapshot/restore narrowing for the sequential parts.
+
+**Command line:**
+
+```bash
+# exit 0 if there are no errors (warnings and notes are printed but fine), 1 if there are, 2 for a bad command line
+./gradlew run --args="netlist validate src/main/resources/netlist/lib/alu8080.json"
+./gradlew run --args="netlist validate mydesign.json --top full_adder --lib src/main/resources/netlist/lib/arith.json"
+
+# simulate N clock cycles (or N input steps for a circuit without a clock) and write every net to a VCD file
+./gradlew run --args="netlist vcd src/main/resources/netlist/lib/storage.json --top register8 --cycles 8 \
+    --out reg.vcd --inputs we=1:0:0:1,d=0x5A:0x00:0b0000zzzz:0xFF"
+```
+
+`--inputs` gives each input a value (`12`, `0x0C`, `0b1100`, bits with `z`/`x`, or `z`/`x` for all bits), or one
+value per cycle separated by `:` (the last repeats). `--clock` picks the clock when there are several, `--timing`
+the VCD time axis (`settle`, `delta`, `sim-time`; see "Waveforms" above).
+
 ## Testing
 
 ```bash
-./gradlew test          # ~1,070 unit and property tests, ~30 s; report: build/reports/tests/test/index.html
+./gradlew test          # ~1,390 unit and property tests, ~35 s; report: build/reports/tests/test/index.html
 ./gradlew build         # compile + tests + JaCoCo report + coverage floors: what CI runs
 ./gradlew slowTest      # the tests tagged `slow`: 8080EXM, 23.8 billion emulated cycles, ~3.5 min
 ./gradlew pitest        # mutation testing, ~12 min; report: build/reports/pitest/index.html
 ```
 
 **Kinds of tests.** JUnit 5 example tests per package (mirroring `src/main`), exhaustive tests where the domain is
-small (every 8080 opcode taken/not taken, the ALU for all 8 operations x 256 x 256 x carry), the CP/M diagnostics
+small (every 8080 opcode taken/not taken, the ALU for all 8 operations x 256 x 256 x carry, the netlist library
+parts against the Java components they re-express), the CP/M diagnostics
 (8080PRE, TST8080, CPUTEST in `build`; 8080EXM in `slowTest`), golden traces, fault-injection tests for the
 comparison tools, scripted REPL sessions, and `ArchitectureTest` (layering, ArchUnit).
 
@@ -600,7 +672,7 @@ fixed with regression tests.
 
 `./gradlew test` writes `build/reports/jacoco/test/index.html` (and `jacocoTestReport.xml`); CI uploads it as the
 `jacoco-report` artifact. `./gradlew check` (so `build`) fails when coverage falls below a floor, per top-level package
-and overall (`jacocoVerifyPhysical` ... `jacocoVerifyProject`, `jacocoTestCoverageVerification`). The floors sit a point or
+and overall (`jacocoVerifyPhysical` ... `jacocoVerifyNetlistElaborate`, `jacocoTestCoverageVerification`). The floors sit a point or
 two under what the tests reach so that a regression fails the build but one new untested line does not:
 
 | scope | line floor (now) | branch floor (now) |
@@ -609,8 +681,10 @@ two under what the tests reach so that a regression fails the build but one new 
 | `behavioral` | 98% (99.5%) | 97% (99.3%) |
 | `diag` | 97% (98.5%) | 95% (97.0%) |
 | `cosim` | 98% (100%) | 98% (100%) |
-| `project` (`App`, the CLI) | 60% (67.7%) | 60% (67.0%) |
-| everything | 96% (97.5%) | 95% (96.8%) |
+| `netlist` (model, reader/writer, validator) | 98% (99.4%) | 96% (97.8%) |
+| `netlist.elaborate` | 98% (100%) | 97% (99.2%) |
+| `project` (`App`, the CLI) | 60% (80.3%) | 60% (83.9%) |
+| everything | 96% (98.1%) | 95% (97.3%) |
 
 `project.App` is included, with a lower floor: its `main` and `System.exit` paths are only smoke-tested. Raise the
 floors in `build.gradle` (`coverageFloors`) when the tests get stronger.

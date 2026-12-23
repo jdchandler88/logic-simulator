@@ -142,7 +142,22 @@ no check.
       - JaCoCo coverage floors per top-level package enforced by `check`; the report is a CI artifact.
       - Real bugs found on the way (fixed with regression tests): `MemoryRegion` accepted a region past the
         largest `int` address, and the REPL left its trace listener on the debugger when a session ended.
-- [ ] Netlist + visualizer (after).
+- [x] Netlist: circuits as data (`docs/NETLIST_FORMAT.md`, `docs/schema/netlist.schema.json`).
+      - Language-neutral JSON format, version 1: a module library with ports (in/out/inout, 1..64 bits), nets and
+        instances of primitives (NOT, BUF, AND/OR/NAND/NOR/XOR/XNOR with 2..64 inputs, TRISTATE, DFF with optional
+        enable and init, CONST) or other modules; pin connections with bits, slices, literals and concatenation;
+        free-form `meta` kept on a round trip. Clocks are a convention (a top-level input wired to DFF clocks), not
+        a primitive. Strict reader and deterministic writer (`com.darchan.netlist`, pure data, no simulator).
+      - Validator (`com.darchan.netlist.validate`) with stable codes NL001..NL041, locations down to the bit and
+        messages written for learners: unknown parts and pins, recursion, widths, names, multiple drivers,
+        undriven/unconnected/unused nets, combinational loops with their path, clocks through logic.
+      - Elaboration onto the gate-level simulator (`com.darchan.netlist.elaborate`): hierarchical probe names
+        (`top.u_add.fa3.sum`), one named storage element per DFF, so `ClockedTarget` snapshots/restore, `Lockstep`
+        narrowing and VCD work by name.
+      - Library netlists (half/full adder, 8-bit adder, register with write enable, 4-bit counter, the full 8080
+        ALU) proven equivalent to the Java components, Z/X included; `App netlist validate|vcd`.
+- [ ] Lesson format and checker (goal, ports, allowed parts, hints; built on the netlist and `Lockstep`).
+- [ ] Visualizer (after).
 
 ## Phase 3 – Space Invaders (fun 8080 milestone)
 - [ ] Memory map: ROM 0x0000–0x1FFF, RAM 0x2000–0x23FF, VRAM 0x2400–0x3FFF.
