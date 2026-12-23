@@ -1,0 +1,136 @@
+{
+  "format": "darchan-netlist",
+  "version": 1,
+  "top": "alu8080",
+  "meta": {"title": "Intel 8080 ALU", "doc": "The complete gate-level 8080 ALU with its adders."},
+  "modules": [
+    {
+      "name": "half_adder",
+      "meta": {"doc": "sum = a XOR b, carry = a AND b (com.darchan.physical.comp.arith.HalfAdder)"},
+      "ports": [
+        {"name": "a", "dir": "in"},
+        {"name": "b", "dir": "in"},
+        {"name": "sum", "dir": "out"},
+        {"name": "carry", "dir": "out"}
+      ],
+      "instances": [
+        {"name": "x1", "type": "XOR", "pins": {"in0": "a", "in1": "b", "out": "sum"}},
+        {"name": "a1", "type": "AND", "pins": {"in0": "a", "in1": "b", "out": "carry"}}
+      ]
+    },
+    {
+      "name": "full_adder",
+      "meta": {"doc": "two half adders and an OR gate: sum = a XOR b XOR cin, cout = majority(a, b, cin) (com.darchan.physical.comp.arith.FullAdder)"},
+      "ports": [
+        {"name": "a", "dir": "in"},
+        {"name": "b", "dir": "in"},
+        {"name": "cin", "dir": "in"},
+        {"name": "sum", "dir": "out"},
+        {"name": "cout", "dir": "out"}
+      ],
+      "nets": [
+        {"name": "s1"},
+        {"name": "c1"},
+        {"name": "c2"}
+      ],
+      "instances": [
+        {"name": "ha1", "type": "half_adder", "pins": {"a": "a", "b": "b", "sum": "s1", "carry": "c1"}},
+        {"name": "ha2", "type": "half_adder", "pins": {"a": "s1", "b": "cin", "sum": "sum", "carry": "c2"}},
+        {"name": "or1", "type": "OR", "pins": {"in0": "c1", "in1": "c2", "out": "cout"}}
+      ]
+    },
+    {
+      "name": "adder8",
+      "meta": {"doc": "8-bit ripple-carry adder: sum = a + b + cin; carry[i] is the carry out of bit i, so carry[7] is the adder's carry out and carry[3] the half carry (com.darchan.physical.comp.arith.RippleCarryAdder)"},
+      "ports": [
+        {"name": "a", "dir": "in", "width": 8},
+        {"name": "b", "dir": "in", "width": 8},
+        {"name": "cin", "dir": "in"},
+        {"name": "sum", "dir": "out", "width": 8},
+        {"name": "carry", "dir": "out", "width": 8}
+      ],
+      "instances": [
+        {"name": "fa0", "type": "full_adder", "pins": {"a": "a[0]", "b": "b[0]", "cin": "cin", "sum": "sum[0]", "cout": "carry[0]"}},
+        {"name": "fa1", "type": "full_adder", "pins": {"a": "a[1]", "b": "b[1]", "cin": "carry[0]", "sum": "sum[1]", "cout": "carry[1]"}},
+        {"name": "fa2", "type": "full_adder", "pins": {"a": "a[2]", "b": "b[2]", "cin": "carry[1]", "sum": "sum[2]", "cout": "carry[2]"}},
+        {"name": "fa3", "type": "full_adder", "pins": {"a": "a[3]", "b": "b[3]", "cin": "carry[2]", "sum": "sum[3]", "cout": "carry[3]"}},
+        {"name": "fa4", "type": "full_adder", "pins": {"a": "a[4]", "b": "b[4]", "cin": "carry[3]", "sum": "sum[4]", "cout": "carry[4]"}},
+        {"name": "fa5", "type": "full_adder", "pins": {"a": "a[5]", "b": "b[5]", "cin": "carry[4]", "sum": "sum[5]", "cout": "carry[5]"}},
+        {"name": "fa6", "type": "full_adder", "pins": {"a": "a[6]", "b": "b[6]", "cin": "carry[5]", "sum": "sum[6]", "cout": "carry[6]"}},
+        {"name": "fa7", "type": "full_adder", "pins": {"a": "a[7]", "b": "b[7]", "cin": "carry[6]", "sum": "sum[7]", "cout": "carry[7]"}}
+      ]
+    },
+    {
+      "name": "alu8080",
+      "meta": {"doc": "Gate-level Intel 8080 ALU (com.darchan.physical.comp.i8080.Alu): op = ADD 0, ADC 1, SUB 2, SBB 3, AND 4, XOR 5, OR 6, CMP 7; flags = S Z 0 AC 0 P 1 CY (flags[7] = S ... flags[0] = CY). Subtraction is a + NOT b + NOT borrow; CY is then the borrow."},
+      "ports": [
+        {"name": "a", "dir": "in", "width": 8},
+        {"name": "b", "dir": "in", "width": 8},
+        {"name": "cin", "dir": "in"},
+        {"name": "op", "dir": "in", "width": 3},
+        {"name": "result", "dir": "out", "width": 8},
+        {"name": "flags", "dir": "out", "width": 8}
+      ],
+      "nets": [
+        {"name": "n_op", "width": 3},
+        {"name": "o1_and_o0"},
+        {"name": "arith"},
+        {"name": "no2_or_o0"},
+        {"name": "sub"},
+        {"name": "use_cy"},
+        {"name": "sel_and"},
+        {"name": "sel_xor"},
+        {"name": "sel_or"},
+        {"name": "b_in", "width": 8},
+        {"name": "cy_used"},
+        {"name": "add_cin"},
+        {"name": "sum", "width": 8},
+        {"name": "carry", "width": 8},
+        {"name": "ab_and", "width": 8},
+        {"name": "ab_xor", "width": 8},
+        {"name": "ab_or", "width": 8},
+        {"name": "t_arith", "width": 8},
+        {"name": "t_and", "width": 8},
+        {"name": "t_xor", "width": 8},
+        {"name": "t_or", "width": 8},
+        {"name": "cy_x"},
+        {"name": "ac_arith"},
+        {"name": "a3_or_b3"},
+        {"name": "ac_and"}
+      ],
+      "instances": [
+        {"name": "dec_not", "type": "NOT", "params": {"width": 3}, "pins": {"in": "op", "out": "n_op"}},
+        {"name": "dec_o1o0", "type": "AND", "pins": {"in0": "op[1]", "in1": "op[0]", "out": "o1_and_o0"}},
+        {"name": "dec_arith", "type": "OR", "pins": {"in0": "n_op[2]", "in1": "o1_and_o0", "out": "arith"}, "meta": {"doc": "ADD ADC SUB SBB CMP"}},
+        {"name": "dec_no2o0", "type": "OR", "pins": {"in0": "n_op[2]", "in1": "op[0]", "out": "no2_or_o0"}},
+        {"name": "dec_sub", "type": "AND", "pins": {"in0": "op[1]", "in1": "no2_or_o0", "out": "sub"}, "meta": {"doc": "SUB SBB CMP"}},
+        {"name": "dec_cy", "type": "AND", "pins": {"in0": "n_op[2]", "in1": "op[0]", "out": "use_cy"}, "meta": {"doc": "ADC SBB"}},
+        {"name": "dec_and", "type": "AND", "params": {"inputs": 3}, "pins": {"in0": "op[2]", "in1": "n_op[1]", "in2": "n_op[0]", "out": "sel_and"}},
+        {"name": "dec_xor", "type": "AND", "params": {"inputs": 3}, "pins": {"in0": "op[2]", "in1": "n_op[1]", "in2": "op[0]", "out": "sel_xor"}},
+        {"name": "dec_or", "type": "AND", "params": {"inputs": 3}, "pins": {"in0": "op[2]", "in1": "op[1]", "in2": "n_op[0]", "out": "sel_or"}},
+        {"name": "b_inv", "type": "XOR", "params": {"width": 8}, "pins": {"in0": "b", "in1": "{sub, sub, sub, sub, sub, sub, sub, sub}", "out": "b_in"}},
+        {"name": "cy_and", "type": "AND", "pins": {"in0": "use_cy", "in1": "cin", "out": "cy_used"}},
+        {"name": "cy_xor", "type": "XOR", "pins": {"in0": "sub", "in1": "cy_used", "out": "add_cin"}},
+        {"name": "adder", "type": "adder8", "pins": {"a": "a", "b": "b_in", "cin": "add_cin", "sum": "sum", "carry": "carry"}},
+        {"name": "l_and", "type": "AND", "params": {"width": 8}, "pins": {"in0": "a", "in1": "b", "out": "ab_and"}},
+        {"name": "l_xor", "type": "XOR", "params": {"width": 8}, "pins": {"in0": "a", "in1": "b", "out": "ab_xor"}},
+        {"name": "l_or", "type": "OR", "params": {"width": 8}, "pins": {"in0": "a", "in1": "b", "out": "ab_or"}},
+        {"name": "m_arith", "type": "AND", "params": {"width": 8}, "pins": {"in0": "{arith, arith, arith, arith, arith, arith, arith, arith}", "in1": "sum", "out": "t_arith"}},
+        {"name": "m_and", "type": "AND", "params": {"width": 8}, "pins": {"in0": "{sel_and, sel_and, sel_and, sel_and, sel_and, sel_and, sel_and, sel_and}", "in1": "ab_and", "out": "t_and"}},
+        {"name": "m_xor", "type": "AND", "params": {"width": 8}, "pins": {"in0": "{sel_xor, sel_xor, sel_xor, sel_xor, sel_xor, sel_xor, sel_xor, sel_xor}", "in1": "ab_xor", "out": "t_xor"}},
+        {"name": "m_or", "type": "AND", "params": {"width": 8}, "pins": {"in0": "{sel_or, sel_or, sel_or, sel_or, sel_or, sel_or, sel_or, sel_or}", "in1": "ab_or", "out": "t_or"}},
+        {"name": "m_out", "type": "OR", "params": {"inputs": 4, "width": 8}, "pins": {"in0": "t_arith", "in1": "t_and", "in2": "t_xor", "in3": "t_or", "out": "result"}},
+        {"name": "f_s", "type": "BUF", "pins": {"in": "result[7]", "out": "flags[7]"}},
+        {"name": "f_z", "type": "NOR", "params": {"inputs": 8}, "pins": {"in0": "result[0]", "in1": "result[1]", "in2": "result[2]", "in3": "result[3]", "in4": "result[4]", "in5": "result[5]", "in6": "result[6]", "in7": "result[7]", "out": "flags[6]"}},
+        {"name": "f_p", "type": "XNOR", "params": {"inputs": 8}, "pins": {"in0": "result[0]", "in1": "result[1]", "in2": "result[2]", "in3": "result[3]", "in4": "result[4]", "in5": "result[5]", "in6": "result[6]", "in7": "result[7]", "out": "flags[2]"}, "meta": {"doc": "even parity"}},
+        {"name": "f_cy_x", "type": "XOR", "pins": {"in0": "carry[7]", "in1": "sub", "out": "cy_x"}},
+        {"name": "f_cy", "type": "AND", "pins": {"in0": "arith", "in1": "cy_x", "out": "flags[0]"}},
+        {"name": "f_ac_arith", "type": "AND", "pins": {"in0": "arith", "in1": "carry[3]", "out": "ac_arith"}},
+        {"name": "f_ac_or", "type": "OR", "pins": {"in0": "a[3]", "in1": "b[3]", "out": "a3_or_b3"}},
+        {"name": "f_ac_and", "type": "AND", "pins": {"in0": "sel_and", "in1": "a3_or_b3", "out": "ac_and"}},
+        {"name": "f_ac", "type": "OR", "pins": {"in0": "ac_arith", "in1": "ac_and", "out": "flags[4]"}},
+        {"name": "f_fixed", "type": "CONST", "params": {"value": "0b001"}, "pins": {"out": "{flags[5], flags[3], flags[1]}"}, "meta": {"doc": "flag bits 5 and 3 are always 0, bit 1 always 1"}}
+      ]
+    }
+  ]
+}

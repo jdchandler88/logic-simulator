@@ -15,18 +15,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * The JSON Schema in docs/schema, the Java reader and the examples in docs/NETLIST_FORMAT.md agree: whatever the
  * schema accepts the reader accepts and vice versa (the one documented exception: a slice written least significant
- * bit first, which a regular expression cannot catch), and every example in the spec is valid.
+ * bit first, which a regular expression cannot catch), and every example in the spec and every library file is
+ * valid.
  */
 class SchemaConformanceTest {
 
     private static final Path SCHEMA = Path.of("docs/schema/netlist.schema.json");
     private static final Path SPEC = Path.of("docs/NETLIST_FORMAT.md");
+    private static final Path LIBRARY = Path.of("src/main/resources/netlist/lib");
 
     private static MiniJsonSchema schema() throws IOException {
         return new MiniJsonSchema(JsonParser.parse(Files.readString(SCHEMA)));
@@ -63,6 +66,23 @@ class SchemaConformanceTest {
     }
 
     @Test
+    void everyLibraryFileIsValidAndCanonical() throws IOException {
+        MiniJsonSchema schema = schema();
+        List<Path> files;
+        try (Stream<Path> s = Files.list(LIBRARY)) {
+            files = s.filter(p -> p.toString().endsWith(".json")).sorted().toList();
+        }
+        assertFalse(files.isEmpty());
+        for (Path f : files) {
+            String text = Files.readString(f);
+            assertEquals(List.of(), schema.validate(JsonParser.parse(text)), f.toString());
+            Netlist n = NetlistReader.read(text);
+            assertEquals(text, NetlistWriter.write(n), f + " is not in canonical layout");
+            assertFalse(NetlistValidator.validate(n).hasErrors(), () -> f + ":\n" + NetlistValidator.validate(n));
+        }
+    }
+
+    @Test
     void theValidationExampleInTheSpecShowsWhatTheValidatorSays() throws IOException {
         String spec = Files.readString(SPEC);
         Matcher m = Pattern.compile("Example: for\\n\\n```text\\n(.*?)```.*?prints\\n\\n```text\\n(.*?)```",
@@ -70,6 +90,13 @@ class SchemaConformanceTest {
         assertTrue(m.find(), "validation example not found in the spec");
         Netlist n = NetlistReader.read(HEAD + m.group(1) + "]}");
         assertEquals(m.group(2), NetlistValidator.validate(n) + "\n");
+    }
+
+    @Test
+    void theAluFileUsesTheSameAddersAsTheArithmeticLibrary() throws IOException {
+        Netlist alu = NetlistReader.read(LIBRARY.resolve("alu8080.json"));
+        Netlist arith = NetlistReader.read(LIBRARY.resolve("arith.json"));
+        assertEquals(alu.modules().size(), alu.withLibrary(arith).modules().size()); // identical duplicates merge
     }
 
     private static final String HEAD = "{\"format\": \"darchan-netlist\", \"version\": 1, \"modules\": [";

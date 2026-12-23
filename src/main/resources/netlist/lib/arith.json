@@ -1,0 +1,64 @@
+{
+  "format": "darchan-netlist",
+  "version": 1,
+  "top": "adder8",
+  "meta": {"title": "Adders", "doc": "Half adder, full adder and an 8-bit ripple-carry adder."},
+  "modules": [
+    {
+      "name": "half_adder",
+      "meta": {"doc": "sum = a XOR b, carry = a AND b (com.darchan.physical.comp.arith.HalfAdder)"},
+      "ports": [
+        {"name": "a", "dir": "in"},
+        {"name": "b", "dir": "in"},
+        {"name": "sum", "dir": "out"},
+        {"name": "carry", "dir": "out"}
+      ],
+      "instances": [
+        {"name": "x1", "type": "XOR", "pins": {"in0": "a", "in1": "b", "out": "sum"}},
+        {"name": "a1", "type": "AND", "pins": {"in0": "a", "in1": "b", "out": "carry"}}
+      ]
+    },
+    {
+      "name": "full_adder",
+      "meta": {"doc": "two half adders and an OR gate: sum = a XOR b XOR cin, cout = majority(a, b, cin) (com.darchan.physical.comp.arith.FullAdder)"},
+      "ports": [
+        {"name": "a", "dir": "in"},
+        {"name": "b", "dir": "in"},
+        {"name": "cin", "dir": "in"},
+        {"name": "sum", "dir": "out"},
+        {"name": "cout", "dir": "out"}
+      ],
+      "nets": [
+        {"name": "s1"},
+        {"name": "c1"},
+        {"name": "c2"}
+      ],
+      "instances": [
+        {"name": "ha1", "type": "half_adder", "pins": {"a": "a", "b": "b", "sum": "s1", "carry": "c1"}},
+        {"name": "ha2", "type": "half_adder", "pins": {"a": "s1", "b": "cin", "sum": "sum", "carry": "c2"}},
+        {"name": "or1", "type": "OR", "pins": {"in0": "c1", "in1": "c2", "out": "cout"}}
+      ]
+    },
+    {
+      "name": "adder8",
+      "meta": {"doc": "8-bit ripple-carry adder: sum = a + b + cin; carry[i] is the carry out of bit i, so carry[7] is the adder's carry out and carry[3] the half carry (com.darchan.physical.comp.arith.RippleCarryAdder)"},
+      "ports": [
+        {"name": "a", "dir": "in", "width": 8},
+        {"name": "b", "dir": "in", "width": 8},
+        {"name": "cin", "dir": "in"},
+        {"name": "sum", "dir": "out", "width": 8},
+        {"name": "carry", "dir": "out", "width": 8}
+      ],
+      "instances": [
+        {"name": "fa0", "type": "full_adder", "pins": {"a": "a[0]", "b": "b[0]", "cin": "cin", "sum": "sum[0]", "cout": "carry[0]"}},
+        {"name": "fa1", "type": "full_adder", "pins": {"a": "a[1]", "b": "b[1]", "cin": "carry[0]", "sum": "sum[1]", "cout": "carry[1]"}},
+        {"name": "fa2", "type": "full_adder", "pins": {"a": "a[2]", "b": "b[2]", "cin": "carry[1]", "sum": "sum[2]", "cout": "carry[2]"}},
+        {"name": "fa3", "type": "full_adder", "pins": {"a": "a[3]", "b": "b[3]", "cin": "carry[2]", "sum": "sum[3]", "cout": "carry[3]"}},
+        {"name": "fa4", "type": "full_adder", "pins": {"a": "a[4]", "b": "b[4]", "cin": "carry[3]", "sum": "sum[4]", "cout": "carry[4]"}},
+        {"name": "fa5", "type": "full_adder", "pins": {"a": "a[5]", "b": "b[5]", "cin": "carry[4]", "sum": "sum[5]", "cout": "carry[5]"}},
+        {"name": "fa6", "type": "full_adder", "pins": {"a": "a[6]", "b": "b[6]", "cin": "carry[5]", "sum": "sum[6]", "cout": "carry[6]"}},
+        {"name": "fa7", "type": "full_adder", "pins": {"a": "a[7]", "b": "b[7]", "cin": "carry[6]", "sum": "sum[7]", "cout": "carry[7]"}}
+      ]
+    }
+  ]
+}
