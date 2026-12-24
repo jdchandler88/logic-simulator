@@ -5,38 +5,78 @@ import com.darchan.netlist.json.JsonValue;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
  * Just enough of JSON Schema (draft 2020-12) to check documents against {@code docs/schema/netlist.schema.json} in
  * tests without a dependency: {@code type}, {@code const}, {@code enum}, {@code required}, {@code properties},
- * {@code additionalProperties}, {@code propertyNames}, {@code items}, {@code pattern}, {@code minimum},
- * {@code maximum} and local {@code $ref}s. Annotations ({@code title}, {@code description} ...) are ignored; any other
- * keyword fails loudly so the schema cannot silently use something this checker skips.
+ * {@code additionalProperties}, {@code propertyNames}, {@code items}, {@code minItems}, {@code pattern},
+ * {@code minimum}, {@code maximum}, {@code oneOf}, {@code anyOf}, local {@code $ref}s and references to other schema
+ * files given to the constructor ({@code netlist.schema.json}, {@code netlist.schema.json#/$defs/module}).
+ * Annotations ({@code title}, {@code description} ...) are ignored; any other keyword fails loudly so the schema
+ * cannot silently use something this checker skips.
  */
-final class MiniJsonSchema {
+public final class MiniJsonSchema {
 
     private static final List<String> ANNOTATIONS = List.of("$schema", "$id", "title", "description", "$defs");
 
     private final JsonValue.Obj root;
+    private final Map<String, JsonValue> external;
 
-    MiniJsonSchema(JsonValue root) {
+    public MiniJsonSchema(JsonValue root) {
+        this(root, Map.of());
+    }
+
+    /** @param external other schema documents by the file name that {@code $ref}s use */
+    public MiniJsonSchema(JsonValue root, Map<String, JsonValue> external) {
         this.root = (JsonValue.Obj) root;
+        this.external = Map.copyOf(external);
     }
 
     /** the problems found, empty if {@code doc} is valid */
-    List<String> validate(JsonValue doc) {
+    public List<String> validate(JsonValue doc) {
         List<String> errors = new ArrayList<>();
-        check(root, doc, "$", errors);
+        check(root, root, doc, "$", errors);
         return errors;
     }
 
-    private void check(JsonValue.Obj schema, JsonValue v, String path, List<String> errors) {
+    /** @param base the schema document that local references in {@code schema} point into */
+    private void check(JsonValue.Obj base, JsonValue.Obj schema, JsonValue v, String path, List<String> errors) {
         for (JsonValue.Member m : schema.members()) {
             JsonValue k = m.value();
             switch (m.key()) {
-                case "$ref" -> check(resolve(((JsonValue.Str) k).value()), v, path, errors);
+                case "$ref" -> {
+                    String ref = ((JsonValue.Str) k).value();
+                    JsonValue.Obj target = base;
+                    if (!ref.startsWith("#")) {
+                        int hash = ref.indexOf('#');
+                        String file = hash < 0 ? ref : ref.substring(0, hash);
+                        if (!external.containsKey(file)) {
+                            throw new IllegalStateException("unknown schema file in $ref: " + ref);
+                        }
+                        target = (JsonValue.Obj) external.get(file);
+                        ref = hash < 0 ? "" : ref.substring(hash);
+                    }
+                    check(target, ref.isEmpty() ? target : resolve(target, ref), v, path, errors);
+                }
+                case "oneOf", "anyOf" -> {
+                    int matching = 0;
+                    for (JsonValue alternative : ((JsonValue.Arr) k).items()) {
+                        List<String> inner = new ArrayList<>();
+                        check(base, (JsonValue.Obj) alternative, v, path, inner);
+                        matching += inner.isEmpty() ? 1 : 0;
+                    }
+                    if (m.key().equals("oneOf") ? matching != 1 : matching == 0) {
+                        errors.add(path + ": " + matching + " alternatives of " + m.key() + " match");
+                    }
+                }
+                case "minItems" -> {
+                    if (v instanceof JsonValue.Arr a && a.items().size() < number((JsonValue.Num) k).intValue()) {
+                        errors.add(path + ": fewer than " + k + " items");
+                    }
+                }
                 case "type" -> {
                     List<String> types = k instanceof JsonValue.Arr a
                             ? a.items().stream().map(t -> ((JsonValue.Str) t).value()).toList()
@@ -68,7 +108,7 @@ final class MiniJsonSchema {
                     if (v instanceof JsonValue.Obj o) {
                         for (JsonValue.Member p : ((JsonValue.Obj) k).members()) {
                             Optional<JsonValue> child = o.get(p.key());
-                            child.ifPresent(c -> check((JsonValue.Obj) p.value(), c, path + "." + p.key(), errors));
+                            child.ifPresent(c -> check(base, (JsonValue.Obj) p.value(), c, path + "." + p.key(), errors));
                         }
                     }
                 }
@@ -85,7 +125,7 @@ final class MiniJsonSchema {
                                     errors.add(path + ": unexpected member " + member.key());
                                 }
                             } else {
-                                check((JsonValue.Obj) k, member.value(), path + "." + member.key(), errors);
+                                check(base, (JsonValue.Obj) k, member.value(), path + "." + member.key(), errors);
                             }
                         }
                     }
@@ -93,14 +133,14 @@ final class MiniJsonSchema {
                 case "propertyNames" -> {
                     if (v instanceof JsonValue.Obj o) {
                         for (String key : o.keys()) {
-                            check((JsonValue.Obj) k, new JsonValue.Str(key), path + "{" + key + "}", errors);
+                            check(base, (JsonValue.Obj) k, new JsonValue.Str(key), path + "{" + key + "}", errors);
                         }
                     }
                 }
                 case "items" -> {
                     if (v instanceof JsonValue.Arr a) {
                         for (int i = 0; i < a.items().size(); i++) {
-                            check((JsonValue.Obj) k, a.items().get(i), path + "[" + i + "]", errors);
+                            check(base, (JsonValue.Obj) k, a.items().get(i), path + "[" + i + "]", errors);
                         }
                     }
                 }
@@ -129,11 +169,11 @@ final class MiniJsonSchema {
         }
     }
 
-    private JsonValue.Obj resolve(String ref) {
+    private static JsonValue.Obj resolve(JsonValue.Obj base, String ref) {
         if (!ref.startsWith("#/$defs/")) {
-            throw new IllegalStateException("only local $defs references are supported: " + ref);
+            throw new IllegalStateException("only $defs references are supported: " + ref);
         }
-        JsonValue.Obj defs = (JsonValue.Obj) root.get("$defs").orElseThrow();
+        JsonValue.Obj defs = (JsonValue.Obj) base.get("$defs").orElseThrow();
         return (JsonValue.Obj) defs.get(ref.substring("#/$defs/".length())).orElseThrow(
                 () -> new IllegalStateException("no definition " + ref));
     }

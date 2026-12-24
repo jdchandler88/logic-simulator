@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jdchandler88/logic-simulator/docs/schema/lesson.schema.json",
+  "title": "darchan lesson, format version 1",
+  "description": "Structure of a lesson document (docs/LESSON_FORMAT.md). A document that passes this schema is well formed; whether it makes sense (columns that are ports, values as wide as their ports, a reference that matches the interface ...) is decided by lesson validation, which this schema cannot express. Embedded netlists follow netlist.schema.json.",
+  "type": "object",
+  "required": ["format", "version", "id", "title", "chapter", "goal", "interface", "check"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": "darchan-lesson"},
+    "version": {"const": 1},
+    "id": {"$ref": "#/$defs/id"},
+    "title": {"$ref": "#/$defs/text"},
+    "chapter": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "meta": {"$ref": "#/$defs/meta"},
+    "goal": {"$ref": "#/$defs/text"},
+    "interface": {"$ref": "#/$defs/interface"},
+    "parts": {"$ref": "#/$defs/parts"},
+    "starter": {"$ref": "netlist.schema.json"},
+    "library": {"$ref": "#/$defs/library"},
+    "check": {"$ref": "#/$defs/check"},
+    "hints": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/hint"}
+    },
+    "unlocks": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/identifier"}
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "A lesson or library id: lower-case letters, digits, - and _, starting with a letter or digit.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "identifier": {
+      "description": "Letters, digits and _, not starting with a digit (as in netlists).",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "text": {
+      "description": "A string with at least one character that is not white space.",
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "meta": {
+      "description": "Free-form data for tools. The checker ignores it; readers and writers must keep it unchanged.",
+      "type": "object"
+    },
+    "value": {
+      "description": "One digit 0, 1, X, Z or - (don't care), or 0b and digits, most significant first; _ separates digits; x and z may be lower case.",
+      "type": "string",
+      "pattern": "^([01xXzZ-]|0b[01xXzZ-][01xXzZ_-]*)$"
+    },
+    "interface": {
+      "type": "object",
+      "required": ["module", "ports"],
+      "additionalProperties": false,
+      "properties": {
+        "module": {"$ref": "#/$defs/identifier"},
+        "clock": {"$ref": "#/$defs/identifier"},
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "dir"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"$ref": "#/$defs/identifier"},
+              "dir": {"enum": ["in", "out"]},
+              "width": {"type": "integer", "minimum": 1, "maximum": 64}
+            }
+          }
+        }
+      }
+    },
+    "parts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {"$ref": "#/$defs/identifier"},
+              "max": {"type": "integer", "minimum": 0, "maximum": 2147483647}
+            }
+          }
+        },
+        "max_total": {"type": "integer", "minimum": 1, "maximum": 2147483647}
+      }
+    },
+    "library": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lessons": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/id"}
+        },
+        "modules": {
+          "type": "array",
+          "items": {"$ref": "netlist.schema.json#/$defs/module"}
+        }
+      }
+    },
+    "reference": {
+      "description": "A reference netlist: an embedded netlist document, or a netlist library by id; module defaults to the interface's module.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["library"],
+          "additionalProperties": false,
+          "properties": {
+            "library": {"$ref": "#/$defs/id"},
+            "module": {"$ref": "#/$defs/identifier"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["netlist"],
+          "additionalProperties": false,
+          "properties": {
+            "module": {"$ref": "#/$defs/identifier"},
+            "netlist": {"$ref": "netlist.schema.json"}
+          }
+        }
+      ]
+    },
+    "assignments": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/identifier"},
+      "additionalProperties": {"$ref": "#/$defs/value"}
+    },
+    "check": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "rows"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"const": "truth_table"},
+            "inputs": {"type": "array", "items": {"$ref": "#/$defs/identifier"}},
+            "outputs": {"type": "array", "items": {"$ref": "#/$defs/identifier"}},
+            "rows": {
+              "oneOf": [
+                {"const": "exhaustive"},
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/value"}}
+                }
+              ]
+            },
+            "reference": {"$ref": "#/$defs/reference"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "steps"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"const": "vectors"},
+            "steps": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "set": {"$ref": "#/$defs/assignments"},
+                  "tick": {"type": "boolean"},
+                  "expect": {"$ref": "#/$defs/assignments"}
+                }
+              }
+            },
+            "reference": {"$ref": "#/$defs/reference"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "stimulus", "reference"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"const": "reference"},
+            "stimulus": {
+              "oneOf": [
+                {"const": "exhaustive"},
+                {
+                  "type": "object",
+                  "required": ["seed", "steps"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "seed": {"type": "integer", "minimum": -9223372036854775808, "maximum": 9223372036854775807},
+                    "steps": {"type": "integer", "minimum": 1, "maximum": 1000000}
+                  }
+                }
+              ]
+            },
+            "reference": {"$ref": "#/$defs/reference"}
+          }
+        }
+      ]
+    },
+    "hint": {
+      "description": "Advice for one kind of failure; at least one of kind, code and port says when it applies.",
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["invalid_document", "invalid_netlist", "netlist_note", "wrong_interface", "disallowed_part", "too_many_parts", "oscillation", "wrong_value", "unknown_value"]},
+        "code": {"type": "string", "pattern": "^NL[0-9]{3}$"},
+        "port": {"$ref": "#/$defs/identifier"},
+        "text": {"$ref": "#/$defs/text"}
+      },
+      "anyOf": [
+        {"required": ["kind"]},
+        {"required": ["code"]},
+        {"required": ["port"]}
+      ]
+    }
+  }
+}

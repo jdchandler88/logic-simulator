@@ -181,10 +181,12 @@ class SchemaConformanceTest {
 
     @Test
     void theCheckerItselfRejectsWhatItCannotCheck() {
-        MiniJsonSchema bad = new MiniJsonSchema(JsonParser.parse("{\"oneOf\": []}"));
+        MiniJsonSchema bad = new MiniJsonSchema(JsonParser.parse("{\"allOf\": []}"));
         assertThrows(IllegalStateException.class, () -> bad.validate(JsonValue.Null.INSTANCE));
         MiniJsonSchema remote = new MiniJsonSchema(JsonParser.parse("{\"$ref\": \"other.json\"}"));
         assertThrows(IllegalStateException.class, () -> remote.validate(JsonValue.Null.INSTANCE));
+        MiniJsonSchema pointer = new MiniJsonSchema(JsonParser.parse("{\"$ref\": \"#/properties/a\"}"));
+        assertThrows(IllegalStateException.class, () -> pointer.validate(JsonValue.Null.INSTANCE));
         List<String> errors = new ArrayList<>(new MiniJsonSchema(JsonParser.parse(
                 "{\"type\": \"integer\", \"minimum\": 2, \"maximum\": 3}")).validate(JsonParser.parse("4")));
         assertEquals(1, errors.size(), errors::toString);
