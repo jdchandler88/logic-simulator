@@ -16,6 +16,10 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
  * {@code elaborate}) are pure data with no simulator underneath, so another language or tool could replace the
  * simulator; only {@code com.darchan.netlist.elaborate} builds circuits on the physical layer. The simulator layers
  * know nothing about netlists.
+ *
+ * <p>Lessons: {@code com.darchan.lesson} (the lesson model, reader/writer and validator) is pure data on top of the
+ * netlist model; {@code com.darchan.lesson.check} (the checker) may also elaborate netlists and use the physical and
+ * diagnostics layers. Nothing below depends on lessons.
  */
 @AnalyzeClasses(packages = "com.darchan", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
@@ -61,4 +65,22 @@ class ArchitectureTest {
     static final ArchRule elaborationDoesNotUseBehavioralOrCosim = noClasses()
             .that().resideInAPackage("com.darchan.netlist.elaborate..")
             .should().dependOnClassesThat().resideInAnyPackage("com.darchan.behavioral..", "com.darchan.cosim..");
+
+    @ArchTest
+    static final ArchRule nothingBelowDependsOnLessons = noClasses()
+            .that().resideInAnyPackage("com.darchan.physical..", "com.darchan.behavioral..", "com.darchan.diag..",
+                    "com.darchan.cosim..", "com.darchan.netlist..")
+            .should().dependOnClassesThat().resideInAPackage("com.darchan.lesson..");
+
+    @ArchTest
+    static final ArchRule lessonsDoNotUseBehavioralOrCosim = noClasses()
+            .that().resideInAPackage("com.darchan.lesson..")
+            .should().dependOnClassesThat().resideInAnyPackage("com.darchan.behavioral..", "com.darchan.cosim..");
+
+    @ArchTest
+    static final ArchRule lessonModelIsPureData = noClasses()
+            .that().resideInAPackage("com.darchan.lesson..")
+            .and().resideOutsideOfPackage("com.darchan.lesson.check..")
+            .should().dependOnClassesThat().resideInAnyPackage("com.darchan.physical..", "com.darchan.diag..",
+                    "com.darchan.netlist.elaborate..", "com.darchan.lesson.check..");
 }

@@ -1,0 +1,4 @@
+{"format": "darchan-netlist", "version": 1, "modules": [
+ {"name": "register1", "ports": [{"name": "clk", "dir": "in"}, {"name": "en", "dir": "in"}, {"name": "d", "dir": "in"}, {"name": "q", "dir": "out"}],
+  "instances": [
+   {"name": "ff", "type": "dff", "pins": {"d": "d", "clk": "clk", "q": "q"}}]}]}

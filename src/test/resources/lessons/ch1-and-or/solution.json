@@ -1,0 +1,9 @@
+{"format": "darchan-netlist", "version": 1, "modules": [
+ {"name": "and_or", "ports": [{"name": "a", "dir": "in"}, {"name": "b", "dir": "in"}, {"name": "y_and", "dir": "out"}, {"name": "y_or", "dir": "out"}],
+  "nets": [{"name": "nab"}, {"name": "na"}, {"name": "nb"}],
+  "instances": [
+   {"name": "g1", "type": "NAND", "pins": {"in0": "a", "in1": "b", "out": "nab"}},
+   {"name": "inv1", "type": "not_gate", "pins": {"a": "nab", "y": "y_and"}},
+   {"name": "inv2", "type": "not_gate", "pins": {"a": "a", "y": "na"}},
+   {"name": "inv3", "type": "not_gate", "pins": {"a": "b", "y": "nb"}},
+   {"name": "g2", "type": "NAND", "pins": {"in0": "na", "in1": "nb", "out": "y_or"}}]}]}

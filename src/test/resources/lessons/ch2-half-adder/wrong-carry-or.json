@@ -1,0 +1,4 @@
+{"format": "darchan-netlist", "version": 1, "modules": [
+ {"name": "half_adder", "ports": [{"name": "a", "dir": "in"}, {"name": "b", "dir": "in"}, {"name": "sum", "dir": "out"}, {"name": "carry", "dir": "out"}],
+  "instances": [{"name": "x", "type": "XOR", "pins": {"in0": "a", "in1": "b", "out": "sum"}},
+                {"name": "c", "type": "OR", "pins": {"in0": "a", "in1": "b", "out": "carry"}}]}]}

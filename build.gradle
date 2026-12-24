@@ -57,6 +57,8 @@ def coverageFloors = [
         netlist   : [classes: 'com/darchan/netlist/**', exclude: 'com/darchan/netlist/elaborate/**',
                      line: 0.98, branch: 0.96],
         netlistElaborate: [classes: 'com/darchan/netlist/elaborate/**', line: 0.98, branch: 0.97],
+        // the lesson model, reader/writer and validator, and the checker
+        lesson    : [classes: 'com/darchan/lesson/**',     line: 0.97, branch: 0.95],
 ]
 
 // Tests tagged "slow" (e.g. the 8080EXM instruction exerciser, ~24 billion emulated cycles) are left out of

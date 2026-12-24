@@ -1,0 +1,38 @@
+{
+  "format": "darchan-lesson",
+  "version": 1,
+  "id": "ch2-half-adder",
+  "title": "Half adder",
+  "chapter": 2,
+  "goal": "Add two bits. `sum` is the low bit of `a + b` and `carry` the high bit:\n\n| a | b | carry | sum |\n|---|---|---|---|\n| 0 | 0 | 0 | 0 |\n| 0 | 1 | 0 | 1 |\n| 1 | 0 | 0 | 1 |\n| 1 | 1 | 1 | 0 |\n\nOne XOR gate and one AND gate are all you need, but any of the basic gates is allowed.",
+  "interface": {
+    "module": "half_adder",
+    "ports": [
+      {"name": "a", "dir": "in"},
+      {"name": "b", "dir": "in"},
+      {"name": "sum", "dir": "out"},
+      {"name": "carry", "dir": "out"}
+    ]
+  },
+  "parts": {
+    "allow": [
+      {"type": "XOR"},
+      {"type": "AND"},
+      {"type": "OR"},
+      {"type": "NOT"},
+      {"type": "NAND"},
+      {"type": "NOR"}
+    ]
+  },
+  "check": {
+    "kind": "reference",
+    "stimulus": "exhaustive",
+    "reference": {"library": "arith"}
+  },
+  "hints": [
+    {"kind": "wrong_value", "port": "carry", "text": "carry is {actual} when {inputs}, but it should be {expected}: there is a carry only when both bits are 1."},
+    {"kind": "wrong_value", "port": "sum", "text": "sum is {actual} when {inputs}, but it should be {expected}: sum is 1 when exactly one of the bits is 1."},
+    {"kind": "wrong_interface", "text": "The half adder has four 1-bit ports: inputs a and b, outputs sum and carry."}
+  ],
+  "unlocks": ["half_adder"]
+}

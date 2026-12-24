@@ -1,0 +1,9 @@
+{"format": "darchan-netlist", "version": 1, "modules": [
+ {"name": "register1", "ports": [{"name": "clk", "dir": "in"}, {"name": "en", "dir": "in"}, {"name": "d", "dir": "in"}, {"name": "q", "dir": "out"}],
+  "nets": [{"name": "nen"}, {"name": "load"}, {"name": "keep"}, {"name": "next"}],
+  "instances": [
+   {"name": "inv", "type": "NOT", "pins": {"in": "en", "out": "nen"}},
+   {"name": "a1", "type": "AND", "pins": {"in0": "en", "in1": "d", "out": "load"}},
+   {"name": "a2", "type": "AND", "pins": {"in0": "nen", "in1": "q", "out": "keep"}},
+   {"name": "o1", "type": "OR", "pins": {"in0": "load", "in1": "keep", "out": "next"}},
+   {"name": "ff", "type": "dff", "pins": {"d": "next", "clk": "clk", "q": "q"}}]}]}

@@ -1,0 +1,82 @@
+{
+  "format": "darchan-lesson",
+  "version": 1,
+  "id": "ch3-register",
+  "title": "1-bit register with enable",
+  "chapter": 3,
+  "goal": "Store one bit. On every rising edge of the clock `clk`, `q` takes the value of `d`, but only while the enable `en` is 1; while `en` is 0, `q` keeps its value.\n\nYou get a plain D flip-flop part, `dff`, which loads `d` on every rising clock edge. Put a selector in front of it that feeds back `q` when `en` is 0.",
+  "interface": {
+    "module": "register1",
+    "clock": "clk",
+    "ports": [
+      {"name": "clk", "dir": "in"},
+      {"name": "en", "dir": "in"},
+      {"name": "d", "dir": "in"},
+      {"name": "q", "dir": "out"}
+    ]
+  },
+  "parts": {
+    "allow": [
+      {"type": "dff", "max": 1},
+      {"type": "NOT"},
+      {"type": "AND"},
+      {"type": "OR"},
+      {"type": "NAND"}
+    ]
+  },
+  "library": {
+    "modules": [
+      {
+        "name": "dff",
+        "meta": {"doc": "D flip-flop without enable: q takes d on every rising edge of clk; starts at 0"},
+        "ports": [
+          {"name": "d", "dir": "in"},
+          {"name": "clk", "dir": "in"},
+          {"name": "q", "dir": "out"}
+        ],
+        "instances": [
+          {"name": "ff", "type": "DFF", "pins": {"d": "d", "clk": "clk", "q": "q"}}
+        ]
+      }
+    ]
+  },
+  "check": {
+    "kind": "vectors",
+    "steps": [
+      {"set": {"en": "0", "d": "0"}, "expect": {"q": "0"}},
+      {"set": {"en": "1", "d": "1"}, "tick": true, "expect": {"q": "1"}},
+      {"set": {"en": "0", "d": "0"}, "tick": true, "expect": {"q": "1"}},
+      {"set": {"en": "1", "d": "0"}, "tick": true, "expect": {"q": "0"}},
+      {"set": {"en": "0", "d": "1"}, "tick": true, "expect": {"q": "0"}},
+      {"set": {"en": "1", "d": "1"}, "expect": {"q": "0"}},
+      {"tick": true, "expect": {"q": "1"}},
+      {"set": {"en": "0", "d": "0"}, "tick": true, "expect": {"q": "1"}}
+    ],
+    "reference": {
+      "netlist": {
+        "format": "darchan-netlist",
+        "version": 1,
+        "modules": [
+          {
+            "name": "register1",
+            "ports": [
+              {"name": "clk", "dir": "in"},
+              {"name": "en", "dir": "in"},
+              {"name": "d", "dir": "in"},
+              {"name": "q", "dir": "out"}
+            ],
+            "instances": [
+              {"name": "ff", "type": "DFF", "pins": {"d": "d", "clk": "clk", "en": "en", "q": "q"}}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "hints": [
+    {"kind": "wrong_value", "port": "q", "text": "At step {step} (after clock cycle {cycle}, {inputs}) q is {actual} but should be {expected}. On a clock cycle with en=0 the register keeps its value: then the flip-flop must load its own output q again."},
+    {"kind": "unknown_value", "text": "q is {actual} at step {step}: is the feedback from q back into your selector connected?"},
+    {"kind": "disallowed_part", "text": "Use the dff part this lesson gives you, and build the enable from gates in front of it."}
+  ],
+  "unlocks": ["register1"]
+}

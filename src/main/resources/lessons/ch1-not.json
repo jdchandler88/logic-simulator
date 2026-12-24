@@ -1,0 +1,66 @@
+{
+  "format": "darchan-lesson",
+  "version": 1,
+  "id": "ch1-not",
+  "title": "NOT from NAND",
+  "chapter": 1,
+  "goal": "Build a **NOT** gate from NAND gates only: the output `y` must be 1 when the input `a` is 0, and 0 when `a` is 1.\n\nA NAND gate outputs 0 only when *both* of its inputs are 1.",
+  "interface": {
+    "module": "not_gate",
+    "ports": [
+      {"name": "a", "dir": "in"},
+      {"name": "y", "dir": "out"}
+    ]
+  },
+  "parts": {
+    "allow": [
+      {"type": "NAND"}
+    ]
+  },
+  "starter": {
+    "format": "darchan-netlist",
+    "version": 1,
+    "top": "not_gate",
+    "modules": [
+      {
+        "name": "not_gate",
+        "ports": [
+          {"name": "a", "dir": "in", "meta": {"layout": {"x": 0, "y": 40}}},
+          {"name": "y", "dir": "out", "meta": {"layout": {"x": 160, "y": 40}}}
+        ]
+      }
+    ]
+  },
+  "check": {
+    "kind": "truth_table",
+    "rows": [
+      ["0", "1"],
+      ["1", "0"]
+    ],
+    "reference": {
+      "netlist": {
+        "format": "darchan-netlist",
+        "version": 1,
+        "modules": [
+          {
+            "name": "not_gate",
+            "ports": [
+              {"name": "a", "dir": "in"},
+              {"name": "y", "dir": "out"}
+            ],
+            "instances": [
+              {"name": "inv", "type": "NOT", "pins": {"in": "a", "out": "y"}}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "hints": [
+    {"kind": "unknown_value", "text": "Output {port} is {actual} when {inputs}. An X usually means a gate input is not connected: connect both inputs of your NAND gate to a."},
+    {"kind": "wrong_value", "text": "With {inputs} the output should be {expected}, but it is {actual}. What does a NAND gate output when both of its inputs carry the same value?"},
+    {"kind": "disallowed_part", "text": "This lesson is about making NOT yourself, so only NAND gates are allowed."},
+    {"code": "NL030", "text": "A NAND input that is not connected reads as X (unknown). Connect it to a as well."}
+  ],
+  "unlocks": ["not_gate"]
+}
