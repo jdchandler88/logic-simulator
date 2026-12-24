@@ -54,6 +54,10 @@ import java.util.Map;
  *       --out FILE [--inputs NAME=VALUE,...] [--clock NAME] [--timing ...] [--lib FILE]...}: checks a netlist
  *       document (see {@code docs/NETLIST_FORMAT.md}), or simulates its top module and writes a VCD file
  *       ({@link NetlistCommand}). {@code validate} fails (exit {@value #FAILED}) when the netlist has errors.</li>
+ *   <li>{@code check LESSON.json SOLUTION.json [--json]}: checks a solution netlist against a lesson (see
+ *       {@code docs/LESSON_FORMAT.md}) and prints the feedback, as text or as JSON ({@link CheckCommand}). Exit
+ *       {@value #OK} if it passes, {@value #FAILED} if it does not, {@value #USAGE} for a bad command line, an
+ *       unreadable file or a broken lesson.</li>
  * </ul>
  *
  * <p>Exit codes: {@value #OK} success; {@value #FAILED} failure; {@value #USAGE} bad arguments. For {@code run-com}
@@ -104,8 +108,10 @@ public class App {
                 case "debug" -> debug(args, out, err);
                 case "vcd-demo" -> vcdDemo(args, out, err);
                 case "netlist" -> NetlistCommand.run(args, out);
+                case "check" -> CheckCommand.run(args, out, err);
                 default -> {
-                    err.println("unknown command " + args[0] + " (expected run-com, debug, vcd-demo or netlist)");
+                    err.println("unknown command " + args[0] + " (expected run-com, debug, vcd-demo, netlist or"
+                            + " check)");
                     yield USAGE;
                 }
             };

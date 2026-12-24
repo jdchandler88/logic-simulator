@@ -203,7 +203,7 @@ class NetlistCommandTest {
         assertTrue(err.contains("unknown timing often"), err);
         assertEquals(App.USAGE, run("netlist", "vcd", arith, "--frobnicate", "1"));
         assertEquals(App.USAGE, run("frobnicate"));
-        assertTrue(err.contains("expected run-com, debug, vcd-demo or netlist"), err);
+        assertTrue(err.contains("expected run-com, debug, vcd-demo, netlist or check"), err);
     }
 
     @Test
