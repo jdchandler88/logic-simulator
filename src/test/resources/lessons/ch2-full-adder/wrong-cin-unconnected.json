@@ -1,0 +1,7 @@
+{"format": "darchan-netlist", "version": 1, "modules": [
+ {"name": "full_adder", "ports": [{"name": "a", "dir": "in"}, {"name": "b", "dir": "in"}, {"name": "cin", "dir": "in"}, {"name": "sum", "dir": "out"}, {"name": "cout", "dir": "out"}],
+  "nets": [{"name": "s1"}, {"name": "c1"}, {"name": "c2"}],
+  "instances": [
+   {"name": "ha1", "type": "half_adder", "pins": {"a": "a", "b": "b", "sum": "s1", "carry": "c1"}},
+   {"name": "ha2", "type": "half_adder", "pins": {"a": "s1", "sum": "sum", "carry": "c2"}},
+   {"name": "or1", "type": "OR", "pins": {"in0": "c1", "in1": "c2", "out": "cout"}}]}]}

@@ -142,7 +142,37 @@ no check.
       - JaCoCo coverage floors per top-level package enforced by `check`; the report is a CI artifact.
       - Real bugs found on the way (fixed with regression tests): `MemoryRegion` accepted a region past the
         largest `int` address, and the REPL left its trace listener on the debugger when a session ended.
-- [ ] Netlist + visualizer (after).
+- [x] Netlist: circuits as data (`docs/NETLIST_FORMAT.md`, `docs/schema/netlist.schema.json`).
+      - Language-neutral JSON format, version 1: a module library with ports (in/out/inout, 1..64 bits), nets and
+        instances of primitives (NOT, BUF, AND/OR/NAND/NOR/XOR/XNOR with 2..64 inputs, TRISTATE, DFF with optional
+        enable and init, CONST) or other modules; pin connections with bits, slices, literals and concatenation;
+        free-form `meta` kept on a round trip. Clocks are a convention (a top-level input wired to DFF clocks), not
+        a primitive. Strict reader and deterministic writer (`com.darchan.netlist`, pure data, no simulator).
+      - Validator (`com.darchan.netlist.validate`) with stable codes NL001..NL041, locations down to the bit and
+        messages written for learners: unknown parts and pins, recursion, widths, names, multiple drivers,
+        undriven/unconnected/unused nets, combinational loops with their path, clocks through logic.
+      - Elaboration onto the gate-level simulator (`com.darchan.netlist.elaborate`): hierarchical probe names
+        (`top.u_add.fa3.sum`), one named storage element per DFF, so `ClockedTarget` snapshots/restore, `Lockstep`
+        narrowing and VCD work by name.
+      - Library netlists (half/full adder, 8-bit adder, register with write enable, 4-bit counter, the full 8080
+        ALU) proven equivalent to the Java components, Z/X included; `App netlist validate|vcd`.
+- [x] Lesson format and checker (`docs/LESSON_FORMAT.md`, `docs/schema/lesson.schema.json`).
+      - Language-neutral JSON format, version 1: goal (Markdown), interface (module, ports, one optional clock),
+        allowed parts (per-type allow list with maximum counts and a total, counted after flattening), starter
+        circuit, provided library (modules unlocked by earlier lessons, or inline), hints keyed by failure kind,
+        netlist code or port with placeholders, unlocks. Checks: truth tables (rows, or exhaustive from a
+        reference), test vectors with clock ticks, and comparison with a reference netlist (exhaustive or seeded
+        SplitMix64 random stimulus, specified so other languages apply the same inputs). Values in netlist literal
+        syntax with X, Z and `-` (don't care); X/Z where 0/1 was expected is its own failure kind. Strict reader,
+        canonical writer and an author-facing validator (`com.darchan.lesson`, pure data).
+      - Checker (`com.darchan.lesson.check`): read, validate, interface, parts, elaborate, check; stops at the first
+        stage with errors and keeps validator warnings as notes. Result as JSON (`darchan-check-result`) or text,
+        with the first failing step, inputs, expected vs actual per output and a short waveform window; reference
+        comparison runs in `Lockstep`. `App check LESSON.json SOLUTION.json [--json]`.
+      - Five sample lessons for chapters 1-3 (NOT and AND/OR from NAND, half and full adder, register with enable),
+        each with a reference solution and deliberately wrong ones whose stage, kind, first failing step and hint
+        are tested.
+- [ ] Visualizer (after).
 
 ## Phase 3 – Space Invaders (fun 8080 milestone)
 - [ ] Memory map: ROM 0x0000–0x1FFF, RAM 0x2000–0x23FF, VRAM 0x2400–0x3FFF.

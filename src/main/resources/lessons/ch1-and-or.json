@@ -1,0 +1,59 @@
+{
+  "format": "darchan-lesson",
+  "version": 1,
+  "id": "ch1-and-or",
+  "title": "AND and OR from NAND",
+  "chapter": 1,
+  "goal": "Build **AND** and **OR** from NAND gates and the NOT gate you made in the last lesson.\n\n- `y_and` is 1 only when `a` and `b` are both 1.\n- `y_or` is 1 when `a` or `b` (or both) is 1.\n\nYou may use at most 5 parts in total.",
+  "interface": {
+    "module": "and_or",
+    "ports": [
+      {"name": "a", "dir": "in"},
+      {"name": "b", "dir": "in"},
+      {"name": "y_and", "dir": "out"},
+      {"name": "y_or", "dir": "out"}
+    ]
+  },
+  "parts": {
+    "allow": [
+      {"type": "NAND"},
+      {"type": "not_gate"}
+    ],
+    "max_total": 5
+  },
+  "library": {
+    "lessons": ["ch1-not"]
+  },
+  "check": {
+    "kind": "truth_table",
+    "rows": "exhaustive",
+    "reference": {
+      "netlist": {
+        "format": "darchan-netlist",
+        "version": 1,
+        "modules": [
+          {
+            "name": "and_or",
+            "ports": [
+              {"name": "a", "dir": "in"},
+              {"name": "b", "dir": "in"},
+              {"name": "y_and", "dir": "out"},
+              {"name": "y_or", "dir": "out"}
+            ],
+            "instances": [
+              {"name": "g_and", "type": "AND", "pins": {"in0": "a", "in1": "b", "out": "y_and"}},
+              {"name": "g_or", "type": "OR", "pins": {"in0": "a", "in1": "b", "out": "y_or"}}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "hints": [
+    {"kind": "wrong_value", "port": "y_and", "text": "y_and should be {expected} when {inputs}, but it is {actual}. A NAND gate gives the opposite of AND: what could you put after it?"},
+    {"kind": "wrong_value", "port": "y_or", "text": "y_or should be {expected} when {inputs}, but it is {actual}. OR is a NAND of the inverted inputs (De Morgan)."},
+    {"kind": "too_many_parts", "text": "AND takes 2 parts and OR takes 3, so 5 are enough. Look for a gate that undoes another one."},
+    {"kind": "wrong_interface", "text": "The module needs exactly the ports a, b, y_and and y_or, spelled like that."}
+  ],
+  "unlocks": ["and_or"]
+}

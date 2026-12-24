@@ -69,9 +69,9 @@ sandbox lets them keep building.
 | Behavioral reference models (`Alu8080`, `Cpu8080`) | done (`com.darchan.behavioral`) |
 | Lockstep co-simulation, divergence narrowing | done (`com.darchan.diag`) |
 | Waveforms (VCD) | done |
-| Netlist: circuits as data, reusable subcircuits | **next** |
-| Lesson format (goal, ports, allowed parts, how it's checked, hints) | **next**, with the netlist |
-| Checker: lesson + circuit → structured feedback | **next**, built on `Lockstep` |
+| Netlist: circuits as data, reusable subcircuits | done (`com.darchan.netlist`, [format](NETLIST_FORMAT.md)) |
+| Lesson format (goal, ports, allowed parts, how it's checked, hints) | done (`com.darchan.lesson`, [format](LESSON_FORMAT.md)) |
+| Checker: lesson + circuit → structured feedback | done (`com.darchan.lesson.check`, `App check`), built on `Lockstep` |
 | Browser visualizer / lesson player | after the netlist |
 | Fast compiled engine (Kotlin Multiplatform or Rust/WASM) | later, checked against the Java reference |
 | Touch editor, lesson content, mobile shells | later |

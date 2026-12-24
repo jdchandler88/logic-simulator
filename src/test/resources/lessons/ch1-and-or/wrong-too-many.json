@@ -1,0 +1,13 @@
+{"format": "darchan-netlist", "version": 1, "modules": [
+ {"name": "my_not", "ports": [{"name": "x", "dir": "in"}, {"name": "nx", "dir": "out"}],
+  "instances": [{"name": "n", "type": "NAND", "pins": {"in0": "x", "in1": "x", "out": "nx"}}]},
+ {"name": "and_or", "ports": [{"name": "a", "dir": "in"}, {"name": "b", "dir": "in"}, {"name": "y_and", "dir": "out"}, {"name": "y_or", "dir": "out"}],
+  "nets": [{"name": "nab"}, {"name": "na"}, {"name": "nb"}, {"name": "t1"}, {"name": "t2"}],
+  "instances": [
+   {"name": "g1", "type": "NAND", "pins": {"in0": "a", "in1": "b", "out": "nab"}},
+   {"name": "i1", "type": "my_not", "pins": {"x": "nab", "nx": "t1"}},
+   {"name": "i2", "type": "my_not", "pins": {"x": "t1", "nx": "t2"}},
+   {"name": "i3", "type": "my_not", "pins": {"x": "t2", "nx": "y_and"}},
+   {"name": "i4", "type": "my_not", "pins": {"x": "a", "nx": "na"}},
+   {"name": "i5", "type": "my_not", "pins": {"x": "b", "nx": "nb"}},
+   {"name": "g2", "type": "NAND", "pins": {"in0": "na", "in1": "nb", "out": "y_or"}}]}]}

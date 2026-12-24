@@ -1,0 +1,53 @@
+{
+  "format": "darchan-netlist",
+  "version": 1,
+  "top": "counter4",
+  "meta": {"title": "Storage", "doc": "A register with write enable and a counter."},
+  "modules": [
+    {
+      "name": "register8",
+      "meta": {"doc": "8-bit register with write enable, the enable multiplexer built from gates in front of a plain 8-bit DFF: next = (we AND d) OR (NOT we AND q) (com.darchan.physical.comp.Register with a write enable)"},
+      "ports": [
+        {"name": "clk", "dir": "in"},
+        {"name": "we", "dir": "in"},
+        {"name": "d", "dir": "in", "width": 8},
+        {"name": "q", "dir": "out", "width": 8}
+      ],
+      "nets": [
+        {"name": "nwe"},
+        {"name": "load", "width": 8},
+        {"name": "keep", "width": 8},
+        {"name": "next", "width": 8}
+      ],
+      "instances": [
+        {"name": "inv", "type": "NOT", "pins": {"in": "we", "out": "nwe"}},
+        {"name": "ld", "type": "AND", "params": {"width": 8}, "pins": {"in0": "{we, we, we, we, we, we, we, we}", "in1": "d", "out": "load"}},
+        {"name": "hold", "type": "AND", "params": {"width": 8}, "pins": {"in0": "{nwe, nwe, nwe, nwe, nwe, nwe, nwe, nwe}", "in1": "q", "out": "keep"}},
+        {"name": "mux", "type": "OR", "params": {"width": 8}, "pins": {"in0": "load", "in1": "keep", "out": "next"}},
+        {"name": "r", "type": "DFF", "params": {"width": 8}, "pins": {"d": "next", "clk": "clk", "q": "q"}}
+      ]
+    },
+    {
+      "name": "counter4",
+      "meta": {"doc": "4-bit synchronous up-counter starting at 0: q[i] toggles when all lower bits are 1 (com.darchan.physical.comp.Counter)"},
+      "ports": [
+        {"name": "clk", "dir": "in"},
+        {"name": "q", "dir": "out", "width": 4}
+      ],
+      "nets": [
+        {"name": "next", "width": 4},
+        {"name": "c1"},
+        {"name": "c2"}
+      ],
+      "instances": [
+        {"name": "n0", "type": "NOT", "pins": {"in": "q[0]", "out": "next[0]"}},
+        {"name": "x1", "type": "XOR", "pins": {"in0": "q[1]", "in1": "q[0]", "out": "next[1]"}},
+        {"name": "a1", "type": "AND", "pins": {"in0": "q[0]", "in1": "q[1]", "out": "c1"}},
+        {"name": "x2", "type": "XOR", "pins": {"in0": "q[2]", "in1": "c1", "out": "next[2]"}},
+        {"name": "a2", "type": "AND", "pins": {"in0": "c1", "in1": "q[2]", "out": "c2"}},
+        {"name": "x3", "type": "XOR", "pins": {"in0": "q[3]", "in1": "c2", "out": "next[3]"}},
+        {"name": "r", "type": "DFF", "params": {"width": 4}, "pins": {"d": "next", "clk": "clk", "q": "q"}}
+      ]
+    }
+  ]
+}

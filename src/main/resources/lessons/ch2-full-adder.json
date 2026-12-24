@@ -1,0 +1,38 @@
+{
+  "format": "darchan-lesson",
+  "version": 1,
+  "id": "ch2-full-adder",
+  "title": "Full adder",
+  "chapter": 2,
+  "goal": "Add three bits: `a`, `b` and a carry in `cin`. `sum` is the low bit of `a + b + cin`, `cout` the high bit.\n\nUse the half adder you built: two half adders and one OR gate do it.",
+  "interface": {
+    "module": "full_adder",
+    "ports": [
+      {"name": "a", "dir": "in"},
+      {"name": "b", "dir": "in"},
+      {"name": "cin", "dir": "in"},
+      {"name": "sum", "dir": "out"},
+      {"name": "cout", "dir": "out"}
+    ]
+  },
+  "parts": {
+    "allow": [
+      {"type": "half_adder", "max": 2},
+      {"type": "OR", "max": 1}
+    ]
+  },
+  "library": {
+    "lessons": ["ch2-half-adder"]
+  },
+  "check": {
+    "kind": "reference",
+    "stimulus": {"seed": 2026, "steps": 32},
+    "reference": {"library": "arith"}
+  },
+  "hints": [
+    {"kind": "unknown_value", "text": "{port} is {actual} at step {step} ({inputs}). Is every input of your half adders connected? cin must go into the second half adder."},
+    {"kind": "wrong_value", "port": "cout", "text": "cout should be {expected} when {inputs}. There is a carry out when either half adder produces a carry."},
+    {"kind": "disallowed_part", "text": "Build the full adder from your half adders (at most 2) and one OR gate."}
+  ],
+  "unlocks": ["full_adder"]
+}
