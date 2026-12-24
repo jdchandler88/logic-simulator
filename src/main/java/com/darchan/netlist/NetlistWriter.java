@@ -42,6 +42,28 @@ public final class NetlistWriter {
         return sb.toString();
     }
 
+    /**
+     * The document as {@link #write(Netlist)} lays it out, for embedding in a larger document: every line after the
+     * first is prefixed with {@code indent}, and there is no final newline.
+     */
+    public static String write(Netlist netlist, String indent) {
+        return indent(write(netlist).stripTrailing(), indent);
+    }
+
+    /**
+     * One module in the canonical layout, as it appears in the {@code modules} array of a document but starting at
+     * {@code indent} (each nesting level adds two spaces); no final newline.
+     */
+    public static String writeModule(Module module, String indent) {
+        StringBuilder sb = new StringBuilder();
+        module(module, sb);
+        return indent(sb.toString().substring(4).replace("\n    ", "\n"), indent);
+    }
+
+    private static String indent(String text, String indent) {
+        return text.replace("\n", "\n" + indent);
+    }
+
     public static void write(Netlist netlist, Path file) {
         try {
             Files.writeString(file, write(netlist), StandardCharsets.UTF_8);

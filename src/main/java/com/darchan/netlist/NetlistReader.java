@@ -49,6 +49,16 @@ public final class NetlistReader {
     }
 
     /**
+     * Reads a netlist document that is already parsed, e.g. one embedded in a larger JSON document such as a lesson.
+     * JSON paths in errors are relative to {@code root}.
+     *
+     * @throws NetlistFormatException if the value is not a netlist document
+     */
+    public static Netlist read(JsonValue root) {
+        return document(root);
+    }
+
+    /**
      * @throws NetlistFormatException if the file is not a netlist document
      * @throws UncheckedIOException   if it cannot be read
      */
