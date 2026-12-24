@@ -156,7 +156,22 @@ no check.
         narrowing and VCD work by name.
       - Library netlists (half/full adder, 8-bit adder, register with write enable, 4-bit counter, the full 8080
         ALU) proven equivalent to the Java components, Z/X included; `App netlist validate|vcd`.
-- [ ] Lesson format and checker (goal, ports, allowed parts, hints; built on the netlist and `Lockstep`).
+- [x] Lesson format and checker (`docs/LESSON_FORMAT.md`, `docs/schema/lesson.schema.json`).
+      - Language-neutral JSON format, version 1: goal (Markdown), interface (module, ports, one optional clock),
+        allowed parts (per-type allow list with maximum counts and a total, counted after flattening), starter
+        circuit, provided library (modules unlocked by earlier lessons, or inline), hints keyed by failure kind,
+        netlist code or port with placeholders, unlocks. Checks: truth tables (rows, or exhaustive from a
+        reference), test vectors with clock ticks, and comparison with a reference netlist (exhaustive or seeded
+        SplitMix64 random stimulus, specified so other languages apply the same inputs). Values in netlist literal
+        syntax with X, Z and `-` (don't care); X/Z where 0/1 was expected is its own failure kind. Strict reader,
+        canonical writer and an author-facing validator (`com.darchan.lesson`, pure data).
+      - Checker (`com.darchan.lesson.check`): read, validate, interface, parts, elaborate, check; stops at the first
+        stage with errors and keeps validator warnings as notes. Result as JSON (`darchan-check-result`) or text,
+        with the first failing step, inputs, expected vs actual per output and a short waveform window; reference
+        comparison runs in `Lockstep`. `App check LESSON.json SOLUTION.json [--json]`.
+      - Five sample lessons for chapters 1-3 (NOT and AND/OR from NAND, half and full adder, register with enable),
+        each with a reference solution and deliberately wrong ones whose stage, kind, first failing step and hint
+        are tested.
 - [ ] Visualizer (after).
 
 ## Phase 3 – Space Invaders (fun 8080 milestone)

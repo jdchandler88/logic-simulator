@@ -10,7 +10,7 @@ write enable), `TriStateBuffer`, `BusSelector8By8Bit`, `HalfAdder`/`FullAdder`/
 ALU + multiplexers + flags register executing MOV/MVI/ALU instructions one per clock). Every component
 documents its input/output bus layout in its javadoc and rejects a wrongly-sized input
 bus at construction (`UnexpectedBusWidthException`). Circuits can also be written as data, in a JSON netlist
-format, and simulated by name: see [Netlists](#netlists).
+format, and simulated by name: see [Netlists](#netlists); [Lessons](#lessons) build on them.
 
 ## Simulation semantics
 
@@ -580,10 +580,62 @@ snapshot/restore narrowing for the sequential parts.
 value per cycle separated by `:` (the last repeats). `--clock` picks the clock when there are several, `--timing`
 the VCD time axis (`settle`, `delta`, `sim-time`; see "Waveforms" above).
 
+## Lessons
+
+A lesson is one step of the guided path in [APP_VISION.md](docs/APP_VISION.md): a goal, the interface the learner's
+circuit must have (module name, ports, an optional clock), the parts it may use, how it is checked, hints, and what it
+unlocks. Lessons are plain JSON too, specified in [`docs/LESSON_FORMAT.md`](docs/LESSON_FORMAT.md) with a JSON Schema
+in [`docs/schema/lesson.schema.json`](docs/schema/lesson.schema.json); the learner's answer is an ordinary netlist.
+
+- **Allowed parts:** a list of primitive types and unlocked modules, each with an optional maximum, and a maximum in
+  total; counted after flattening the learner's own modules, and reported per module.
+- **Checks:** a truth table (rows, or every input combination with the expected outputs taken from a reference
+  netlist); test vectors (set inputs, optionally tick the clock, expect outputs); or comparison with a reference
+  netlist, exhaustive or with seeded random inputs (SplitMix64, specified so every implementation applies the same
+  inputs), run side by side in `Lockstep`. Expected values use the netlist literal syntax with `X`, `Z` and `-`
+  (don't care); an X or Z where 0 or 1 was expected is its own failure, "unknown value".
+- **Hints** are keyed by failure kind, netlist diagnostic code (`NL030`) or output port, with `{port}`, `{expected}`,
+  `{actual}`, `{inputs}`, `{step}` and `{cycle}` filled in; every kind has a built-in fallback.
+- **Library:** a lesson can provide the modules earlier lessons unlock (by lesson id) or modules of its own, so the
+  half adder you built becomes a part of the full adder lesson.
+
+**Code.** `com.darchan.lesson` is the model, a strict reader, a canonical writer and an author-facing validator (pure
+data on the netlist model); `com.darchan.lesson.check.LessonChecker` checks a solution in stages (read, validate,
+interface, parts, elaborate, check), stops at the first stage with errors and returns a `CheckResult` with the first
+failing step, the inputs, expected and actual value per output and a short waveform window; `CheckResultWriter`
+writes it as JSON, `CheckReport` as text.
+
+**Sample lessons** (`src/main/resources/lessons`): `ch1-not` (NOT from NAND only), `ch1-and-or` (AND and OR from NAND
+and the unlocked NOT, at most 5 parts), `ch2-half-adder` (compared with the library half adder), `ch2-full-adder`
+(from two unlocked half adders and an OR, 32 seeded random steps) and `ch3-register` (a 1-bit register with enable
+from a provided flip-flop, test vectors with clock ticks). Each has a reference solution and deliberately wrong ones
+in `src/test/resources/lessons/<id>/`.
+
+```bash
+# exit 0 if the solution passes, 1 if it fails, 2 for a bad command line, an unreadable file or a broken lesson
+./gradlew run --args="check src/main/resources/lessons/ch1-not.json src/test/resources/lessons/ch1-not/wrong-unconnected.json"
+./gradlew run --args="check src/main/resources/lessons/ch1-not.json mysolution.json --json"
+```
+
+```text
+FAIL ch1-not at the check stage: 1 of 2 rows is wrong; the first is row 2.
+error unknown_value y: At row 2 (a=1), output y is X but 0 was expected.
+  hint: Output y is X when a=1. An X usually means a gate input is not connected: connect both inputs of your NAND gate to a.
+  outputs: y = X, expected 0 (unknown)
+  waveform:
+    row         1  2
+    a           0  1
+    y           1  X
+    y expected  1  0
+warning netlist_note NL030 not_gate/n1.in1: input "in1" of NAND gate "n1" is not connected, so it reads as X (unknown). Connect it to a net, or to 0 or 1 if it should be constant.
+  hint: A NAND input that is not connected reads as X (unknown). Connect it to a as well.
+parts: 1 (NAND 1); per module: not_gate: NAND 1
+```
+
 ## Testing
 
 ```bash
-./gradlew test          # ~1,390 unit and property tests, ~35 s; report: build/reports/tests/test/index.html
+./gradlew test          # ~1,650 unit and property tests, ~40 s; report: build/reports/tests/test/index.html
 ./gradlew build         # compile + tests + JaCoCo report + coverage floors: what CI runs
 ./gradlew slowTest      # the tests tagged `slow`: 8080EXM, 23.8 billion emulated cycles, ~3.5 min
 ./gradlew pitest        # mutation testing, ~12 min; report: build/reports/pitest/index.html
@@ -672,7 +724,7 @@ fixed with regression tests.
 
 `./gradlew test` writes `build/reports/jacoco/test/index.html` (and `jacocoTestReport.xml`); CI uploads it as the
 `jacoco-report` artifact. `./gradlew check` (so `build`) fails when coverage falls below a floor, per top-level package
-and overall (`jacocoVerifyPhysical` ... `jacocoVerifyNetlistElaborate`, `jacocoTestCoverageVerification`). The floors sit a point or
+and overall (`jacocoVerifyPhysical` ... `jacocoVerifyLesson`, `jacocoTestCoverageVerification`). The floors sit a point or
 two under what the tests reach so that a regression fails the build but one new untested line does not:
 
 | scope | line floor (now) | branch floor (now) |
@@ -681,10 +733,11 @@ two under what the tests reach so that a regression fails the build but one new 
 | `behavioral` | 98% (99.5%) | 97% (99.3%) |
 | `diag` | 97% (98.5%) | 95% (97.0%) |
 | `cosim` | 98% (100%) | 98% (100%) |
-| `netlist` (model, reader/writer, validator) | 98% (99.4%) | 96% (97.8%) |
+| `netlist` (model, reader/writer, validator) | 98% (99.4%) | 96% (97.9%) |
 | `netlist.elaborate` | 98% (100%) | 97% (99.2%) |
-| `project` (`App`, the CLI) | 60% (80.3%) | 60% (83.9%) |
-| everything | 96% (98.1%) | 95% (97.3%) |
+| `lesson` (model, reader/writer, validator, checker) | 97% (99.4%) | 95% (99.1%) |
+| `project` (`App`, the CLI) | 60% (82.1%) | 60% (85.2%) |
+| everything | 96% (98.4%) | 95% (97.6%) |
 
 `project.App` is included, with a lower floor: its `main` and `System.exit` paths are only smoke-tested. Raise the
 floors in `build.gradle` (`coverageFloors`) when the tests get stronger.

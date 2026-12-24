@@ -92,7 +92,9 @@ than `meta`), with a duplicate key in any object, or with a value of the wrong J
 **`meta`** may appear on the document, a module, a port, a net and an instance. It is an object whose contents are
 not specified: layout positions, labels, colours, notes, lesson hints. Simulators MUST ignore it. Tools that read and
 write documents MUST preserve every `meta` object they do not deliberately change: same members, same order, same
-values (numbers keep their textual form, e.g. `2.50` stays `2.50`).
+values (numbers keep their textual form, e.g. `2.50` stays `2.50`). For positions, editors SHOULD use the layout
+convention of [LESSON_FORMAT.md](LESSON_FORMAT.md), section 10: `"meta": {"layout": {"x": X, "y": Y, "rotation":
+R}}` on an instance or port.
 
 **Names** (modules, ports, nets, instances, pins, parameters) are identifiers: `[A-Za-z_][A-Za-z0-9_]*`. They are
 case-sensitive. Within one module, ports, nets and instances share one namespace (an instance and a net cannot both
